@@ -1,0 +1,6 @@
+{
+  "name": "vidPlay",
+  "description": "Lightweight, offline-first native Android video and audio player powered by libVLC with subtitles, gestures, background playback, PiP, and network streaming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">vidPlay</string>
+    <string name="app_tagline">Offline Media Engine</string>
+    <string name="tab_videos">Videos</string>
+    <string name="tab_folders">Folders</string>
+    <string name="tab_audio">Audio</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="action_open_file">Open file</string>
+    <string name="action_stream_url">Stream URL</string>
+    <string name="search_hint">Search media, folders, audio…</string>
+    <string name="permission_title">Media Library Access</string>
+    <string name="permission_rationale">Allow vidPlay to scan local videos and audio files on your device. You can still use Open file or Stream URL anytime.</string>
+    <string name="permission_grant">Allow Access</string>
+    <string name="permission_settings">Open Settings</string>
+    <string name="resume_dialog_title">Resume playback?</string>
+    <string name="resume_button">Resume</string>
+    <string name="start_over_button">Start over</string>
+    <string name="notification_channel_name">Media Playback</string>
+    <string name="notification_channel_desc">Controls for active video and audio playback</string>
+    <string name="pip_action_play">Play</string>
+    <string name="pip_action_pause">Pause</string>
+    <string name="pip_action_forward">Forward 10s</string>
+    <string name="pip_action_rewind">Rewind 10s</string>
+    <string name="private_vault_title">Private Folder</string>
+    <string name="private_vault_warning">Files in Private Folder are moved into app-private storage. Uninstalling vidPlay or clearing app data permanently deletes all private files.</string>
+    <string name="overlay_permission_title">Display over other apps</string>
+    <string name="overlay_permission_rationale">Allow vidPlay to display over other apps to use the floating popup player. You can still use Picture-in-Picture anytime.</string>
+</resources>

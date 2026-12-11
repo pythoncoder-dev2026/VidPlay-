@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/popup_root"
+    android:layout_width="280dp"
+    android:layout_height="176dp"
+    android:background="#0A0D14"
+    android:padding="2dp">
+
+    <org.videolan.libvlc.util.VLCVideoLayout
+        android:id="@+id/popup_vlc_layout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Top drag / expand / close bar -->
+    <LinearLayout
+        android:id="@+id/popup_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_gravity="top"
+        android:background="#AA0A0D14"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp">
+
+        <TextView
+            android:id="@+id/popup_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="vidPlay"
+            android:textColor="#F3F6FC"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/popup_btn_expand"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Expand to fullscreen"
+            android:padding="4dp"
+            android:src="@android:drawable/ic_menu_crop"
+            android:tint="#22D3EE" />
+
+        <ImageButton
+            android:id="@+id/popup_btn_close"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Close popup player"
+            android:padding="4dp"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:tint="#F3F6FC" />
+    </LinearLayout>
+
+    <!-- Bottom controls bar -->
+    <LinearLayout
+        android:id="@+id/popup_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#CC0A0D14"
+        android:orientation="vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="4dp">
+
+        <SeekBar
+            android:id="@+id/popup_seek_bar"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:max="1000"
+            android:progressTint="#22D3EE"
+            android:thumbTint="#22D3EE" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/popup_btn_play_pause"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Play or pause"
+                android:src="@android:drawable/ic_media_pause"
+                android:tint="#22D3EE" />
+
+            <ImageButton
+                android:id="@+id/popup_btn_next"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Next video"
+                android:src="@android:drawable/ic_media_next"
+                android:tint="#F3F6FC" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/popup_resize_handle"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:gravity="center"
+                android:text="⤢"
+                android:textColor="#22D3EE"
+                android:textSize="16sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

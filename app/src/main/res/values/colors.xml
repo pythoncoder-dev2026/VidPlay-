@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vidplay_bg">#0A0D14</color>
+    <color name="vidplay_surface">#121722</color>
+    <color name="vidplay_accent">#22D3EE</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
