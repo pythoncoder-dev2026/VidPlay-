@@ -1,0 +1,62 @@
+name: Release vidPlay
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (example: v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download APKs from latest successful build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list \
+            --workflow build.yml \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId')
+
+          if [ -z "$RUN_ID" ]; then
+            echo "No successful build.yml run found."
+            exit 1
+          fi
+
+          echo "Using build run $RUN_ID"
+          gh run download "$RUN_ID" --dir apks
+          find apks -name "*.apk"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.version }}"
+          APKS=$(find apks -name "*.apk")
+
+          if [ -z "$APKS" ]; then
+            echo "No APK files found."
+            exit 1
+          fi
+
+          gh release create "$TAG" $APKS \
+            --target "${{ github.sha }}" \
+            --title "vidPlay $TAG" \
+            --notes "vidPlay $TAG. Download the APK that matches your device:
+          - arm64-v8a: most modern phones and tablets
+          - armeabi-v7a: older 32-bit devices
+          - x86 / x86_64: emulators and some Chromebooks
+          - universal: works on any device (bigger file)"
