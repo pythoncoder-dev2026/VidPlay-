@@ -127,4 +127,4 @@ Denying a permission only disables the feature that needs it. The app does not c
 
 - Playback is powered by [libVLC](https://www.videolan.org/vlc/libvlc.html) from VideoLAN, licensed under the LGPL. If you distribute the app, follow the LGPL terms.
 - "VLC" and the traffic cone logo are trademarks of VideoLAN. vidPlay is an independent app and is not affiliated with or endorsed by VideoLAN.
-- Add your own project license here (for example MIT or Apache-2.0) if you publish the source code.
+- vidPlay is released under the [GNU General Public License v3.0](LICENSE). You can use, study, modify and share it, but any distributed version, modified or not, must also be released under GPL-3.0 with its source code available.
