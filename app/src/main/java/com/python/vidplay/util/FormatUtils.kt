@@ -18,6 +18,24 @@ object FormatUtils {
         }
     }
 
+    /**
+     * Compact duration for video list rows matching the reference screenshot:
+     * e.g. "4min", "1h 20min", "2h", "45s".
+     */
+    fun formatCompactDuration(ms: Long): String {
+        if (ms <= 0L) return "—"
+        val totalSeconds = ms / 1000L
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return when {
+            hours > 0L && minutes > 0L -> "${hours}h ${minutes}min"
+            hours > 0L -> "${hours}h"
+            minutes > 0L -> "${minutes}min"
+            else -> "${seconds}s"
+        }
+    }
+
     fun formatDelta(deltaMs: Long): String {
         val sign = if (deltaMs >= 0) "+" else "-"
         return "$sign${formatDuration(abs(deltaMs))}"
@@ -33,6 +51,29 @@ object FormatUtils {
             bytes >= mb -> String.format(Locale.US, "%.1f MB", bytes / mb)
             bytes >= kb -> String.format(Locale.US, "%.0f KB", bytes / kb)
             else -> "$bytes B"
+        }
+    }
+
+    fun formatDateAdded(epochSec: Long): String {
+        if (epochSec <= 0L) return "Unknown"
+        val sdf = java.text.SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        return sdf.format(java.util.Date(epochSec * 1000L))
+    }
+
+    /**
+     * Splits a filename into base name and extension (including dot) so the
+     * extension always stays visible when the name is ellipsized in the middle.
+     */
+    fun splitFileName(displayName: String): Pair<String, String> {
+        val dotIndex = displayName.lastIndexOf('.')
+        if (dotIndex <= 0 || dotIndex >= displayName.lastIndex) {
+            return displayName to ""
+        }
+        val ext = displayName.substring(dotIndex)
+        return if (ext.length in 2..6) {
+            displayName.substring(0, dotIndex) to ext
+        } else {
+            displayName to ""
         }
     }
 

@@ -1,4 +1,4 @@
-# Keep rules for vidPlay (libVLC, Room, MediaSession, Kotlin Serialization)
+# Keep rules for vidPlay (libVLC, Room, Compose, DataStore, MediaSession, Media3, Jump3r, Kotlin Serialization)
 
 # libVLC
 -keep class org.videolan.** { *; }
@@ -15,6 +15,20 @@
 # Room
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.paging.**
+-keep class com.python.vidplay.data.local.*Entity { *; }
+-keep class com.python.vidplay.data.local.PlaylistWithCount { *; }
+
+# DataStore
+-keepclassmembers class androidx.datastore.preferences.protobuf.** {
+    <fields>;
+}
+-dontwarn androidx.datastore.**
+
+# Jetpack Compose & Lifecycle
+-dontwarn androidx.compose.**
+-keepclassmembers class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
 
 # Kotlin Serialization
 -keepattributes *Annotation*, InnerClasses
@@ -35,7 +49,10 @@
 -dontwarn javax.sound.sampled.**
 -dontwarn de.sciss.jump3r.**
 
-# Media3 Transformer
+# Media3 Transformer & Common
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
+# Keep source line numbers for readable crash reports
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

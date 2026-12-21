@@ -197,7 +197,8 @@ class MediaLibraryRepository(private val context: Context) {
                     itemCount = list.size,
                     totalSizeBytes = list.sumOf { it.sizeBytes },
                     totalDurationMs = list.sumOf { it.durationMs },
-                    previewUri = first.uriString
+                    previewUri = first.uriString,
+                    previewItems = list.take(4)
                 )
             }
             .sortedBy { it.name.lowercase() }

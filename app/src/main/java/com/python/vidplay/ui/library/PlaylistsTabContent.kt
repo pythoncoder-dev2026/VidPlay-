@@ -21,19 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -65,9 +60,8 @@ import com.python.vidplay.data.local.PlaylistItemEntity
 import com.python.vidplay.data.local.PlaylistWithCount
 import com.python.vidplay.data.model.MediaItem
 import com.python.vidplay.data.model.RepeatMode
-import com.python.vidplay.ui.theme.CyanElectric
-import com.python.vidplay.ui.theme.ObsidianSurfaceVariant
-import com.python.vidplay.ui.theme.VioletGlow
+import com.python.vidplay.ui.theme.AppIcons
+import com.python.vidplay.ui.theme.tvFocusHighlight
 import com.python.vidplay.util.FormatUtils
 
 @Composable
@@ -77,6 +71,9 @@ fun PlaylistsTabContent(
     selectedPlaylistId: Long?,
     selectedPlaylistName: String?,
     selectedPlaylistItems: List<PlaylistItemEntity>,
+    viewingFavorites: Boolean,
+    onOpenFavorites: () -> Unit,
+    onCloseFavorites: () -> Unit,
     onOpenPlaylist: (Long) -> Unit,
     onClosePlaylist: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
@@ -87,14 +84,13 @@ fun PlaylistsTabContent(
     onToggleFavorite: (MediaItem) -> Unit,
     onPlayItems: (List<MediaItem>, Int, Boolean, RepeatMode) -> Unit
 ) {
-    var viewingFavorites by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<PlaylistWithCount?>(null) }
     var deleteTarget by remember { mutableStateOf<PlaylistWithCount?>(null) }
     var repeatMode by remember { mutableStateOf(RepeatMode.OFF) }
 
     if (viewingFavorites) {
-        BackHandler { viewingFavorites = false }
+        BackHandler { onCloseFavorites() }
         val favMedia = remember(favorites) { favorites.map { it.toMediaItem() } }
         PlaylistDetailList(
             title = "Favourites",
@@ -105,7 +101,7 @@ fun PlaylistsTabContent(
                 val modes = RepeatMode.entries
                 repeatMode = modes[(modes.indexOf(repeatMode) + 1) % modes.size]
             },
-            onBack = { viewingFavorites = false },
+            onBack = onCloseFavorites,
             onPlayAll = {
                 if (favMedia.isNotEmpty()) {
                     onPlayItems(favMedia, 0, false, repeatMode)
@@ -178,13 +174,14 @@ fun PlaylistsTabContent(
         // Favourites Card
         item(key = "favorites_card") {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { viewingFavorites = true }
+                    .clip(RoundedCornerShape(16.dp))
+                    .tvFocusHighlight(shape = RoundedCornerShape(16.dp))
+                    .clickable { onOpenFavorites() }
                     .testTag("favorites_card")
             ) {
                 Row(
@@ -196,14 +193,14 @@ fun PlaylistsTabContent(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = CyanElectric.copy(alpha = 0.18f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
                         modifier = Modifier.size(52.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Favorite,
                                 contentDescription = null,
-                                tint = CyanElectric,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -232,7 +229,7 @@ fun PlaylistsTabContent(
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = "Play Favourites",
-                                tint = CyanElectric
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -267,7 +264,7 @@ fun PlaylistsTabContent(
             item(key = "empty_playlists") {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = ObsidianSurfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -276,9 +273,9 @@ fun PlaylistsTabContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            imageVector = AppIcons.PlaylistAdd,
                             contentDescription = null,
-                            tint = VioletGlow,
+                            tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(34.dp)
                         )
                         Text("No playlists yet", style = MaterialTheme.typography.titleMedium)
@@ -294,12 +291,13 @@ fun PlaylistsTabContent(
             itemsIndexed(playlists, key = { _, p -> p.id }) { _, row ->
                 var menuExpanded by remember { mutableStateOf(false) }
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .tvFocusHighlight(shape = RoundedCornerShape(14.dp))
                         .clickable { onOpenPlaylist(row.id) }
                         .testTag("playlist_card_${row.id}")
                 ) {
@@ -311,15 +309,15 @@ fun PlaylistsTabContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ObsidianSurfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                    imageVector = AppIcons.PlaylistPlay,
                                     contentDescription = null,
-                                    tint = CyanElectric,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
@@ -463,7 +461,7 @@ private fun PlaylistDetailList(
                 onClick = onCycleRepeat,
                 leadingIcon = {
                     Icon(
-                        imageVector = if (repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        imageVector = if (repeatMode == RepeatMode.ONE) AppIcons.RepeatOne else AppIcons.Repeat,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -495,7 +493,7 @@ private fun PlaylistDetailList(
                         .weight(1f)
                         .testTag("playlist_shuffle_button")
                 ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Shuffle")
                 }
@@ -565,9 +563,9 @@ private fun PlaylistDetailList(
                                     enabled = index > 0
                                 ) {
                                     Icon(
-                                        Icons.Rounded.ArrowUpward,
+                                        Icons.Rounded.KeyboardArrowUp,
                                         contentDescription = "Move up",
-                                        tint = if (index > 0) Color.White else Color.White.copy(alpha = 0.3f)
+                                        tint = if (index > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
                                     )
                                 }
                                 IconButton(
@@ -575,9 +573,9 @@ private fun PlaylistDetailList(
                                     enabled = index < items.lastIndex
                                 ) {
                                     Icon(
-                                        Icons.Rounded.ArrowDownward,
+                                        Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = "Move down",
-                                        tint = if (index < items.lastIndex) Color.White else Color.White.copy(alpha = 0.3f)
+                                        tint = if (index < items.lastIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
                                     )
                                 }
                             }

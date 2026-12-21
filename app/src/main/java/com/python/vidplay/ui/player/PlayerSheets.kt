@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,30 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,8 +60,8 @@ import com.python.vidplay.data.model.SleepTimerMode
 import com.python.vidplay.data.model.SubtitleSizePreset
 import com.python.vidplay.data.model.TrackOption
 import com.python.vidplay.player.EqualizerState
-import com.python.vidplay.ui.theme.CyanElectric
-import com.python.vidplay.ui.theme.ObsidianSurfaceVariant
+import com.python.vidplay.ui.theme.AppIcons
+import com.python.vidplay.ui.theme.tvFocusHighlight
 import com.python.vidplay.util.FormatUtils
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -123,14 +102,20 @@ fun SubtitleSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = CyanElectric)
+                    Icon(
+                        imageVector = AppIcons.Subtitles,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                     Text("Subtitles", style = MaterialTheme.typography.titleLarge)
                 }
                 OutlinedButton(
                     onClick = onPickExternalSrt,
-                    modifier = Modifier.testTag("load_srt_button")
+                    modifier = Modifier
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
+                        .testTag("load_srt_button")
                 ) {
-                    Icon(Icons.Rounded.ClosedCaption, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.ClosedCaption, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Load .srt")
                 }
@@ -140,7 +125,7 @@ fun SubtitleSettingsSheet(
                 Text(
                     text = "External subtitle loaded",
                     style = MaterialTheme.typography.labelSmall,
-                    color = CyanElectric
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -172,7 +157,7 @@ fun SubtitleSettingsSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             val delaySec = subtitleDelayUs / 1_000_000.0
             Row(
@@ -185,11 +170,14 @@ fun SubtitleSettingsSheet(
                     Text(
                         text = String.format(Locale.US, "%+.1fs", delaySec),
                         style = MaterialTheme.typography.labelLarge,
-                        color = CyanElectric
+                        color = MaterialTheme.colorScheme.primary
                     )
                     if (subtitleDelayUs != 0L) {
-                        TextButton(onClick = { onChangeDelayUs(0L) }) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = "Reset delay", modifier = Modifier.size(18.dp))
+                        TextButton(
+                            onClick = { onChangeDelayUs(0L) },
+                            modifier = Modifier.tvFocusHighlight(RoundedCornerShape(20.dp))
+                        ) {
+                            Icon(AppIcons.RestartAlt, contentDescription = "Reset delay", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -202,29 +190,37 @@ fun SubtitleSettingsSheet(
             ) {
                 OutlinedButton(
                     onClick = { onChangeDelayUs(subtitleDelayUs - 500_000L) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) { Text("-0.5s") }
                 OutlinedButton(
                     onClick = { onChangeDelayUs(subtitleDelayUs - 100_000L) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(AppIcons.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text("0.1s")
                 }
                 OutlinedButton(
                     onClick = { onChangeDelayUs(subtitleDelayUs + 100_000L) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text("0.1s")
                 }
                 OutlinedButton(
                     onClick = { onChangeDelayUs(subtitleDelayUs + 500_000L) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) { Text("+0.5s") }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text("Text Size", style = MaterialTheme.typography.titleSmall)
             FlowRow(
@@ -235,7 +231,8 @@ fun SubtitleSettingsSheet(
                     FilterChip(
                         selected = preset == subtitleSizePreset,
                         onClick = { onSelectSizePreset(preset) },
-                        label = { Text(preset.label) }
+                        label = { Text(preset.label) },
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp))
                     )
                 }
             }
@@ -271,7 +268,7 @@ fun AudioAndDecoderSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.Audiotrack, contentDescription = null, tint = CyanElectric)
+                Icon(AppIcons.Audiotrack, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Audio & Decoder", style = MaterialTheme.typography.titleLarge)
             }
 
@@ -303,11 +300,11 @@ fun AudioAndDecoderSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = ObsidianSurfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -317,9 +314,9 @@ fun AudioAndDecoderSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Memory,
+                        imageVector = AppIcons.Memory,
                         contentDescription = null,
-                        tint = CyanElectric
+                        tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -338,7 +335,8 @@ fun AudioAndDecoderSheet(
                     }
                     Switch(
                         checked = hardwareDecodingEnabled && !usingSoftwareFallback,
-                        onCheckedChange = onToggleHardwareDecoding
+                        onCheckedChange = onToggleHardwareDecoding,
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(16.dp))
                     )
                 }
             }
@@ -378,13 +376,13 @@ fun SpeedAndAspectSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Speed, contentDescription = null, tint = CyanElectric)
+                    Icon(AppIcons.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text("Playback Speed", style = MaterialTheme.typography.titleLarge)
                 }
                 Text(
                     text = String.format(Locale.US, "%.2fx", currentSpeed),
                     style = MaterialTheme.typography.titleMedium,
-                    color = CyanElectric
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -410,18 +408,19 @@ fun SpeedAndAspectSheet(
                                 text = "${preset}x".replace(".0x", "x"),
                                 style = MaterialTheme.typography.labelMedium
                             )
-                        }
+                        },
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp))
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = CyanElectric)
+                Icon(AppIcons.AspectRatio, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Aspect Ratio", style = MaterialTheme.typography.titleMedium)
             }
 
@@ -433,12 +432,18 @@ fun SpeedAndAspectSheet(
                     FilterChip(
                         selected = mode == currentAspectMode,
                         onClick = { onSelectAspectMode(mode) },
-                        label = { Text(mode.label) }
+                        label = { Text(mode.label) },
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp))
                     )
                 }
             }
 
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvFocusHighlight(RoundedCornerShape(24.dp))
+            ) {
                 Text("Done")
             }
         }
@@ -450,6 +455,7 @@ fun SpeedAndAspectSheet(
 fun EqualizerAndBoostSheet(
     equalizer: EqualizerState,
     volumeBoostPercent: Int,
+    volumeBoostLimitPercent: Int = 200,
     onSetVolumeBoost: (Int) -> Unit,
     onToggleEqualizer: (Boolean) -> Unit,
     onSelectPreset: (Int) -> Unit,
@@ -457,6 +463,8 @@ fun EqualizerAndBoostSheet(
     onChangeBand: (Int, Float) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val safeLimit = volumeBoostLimitPercent.coerceIn(100, 200)
+    val clampedBoost = volumeBoostPercent.coerceIn(0, safeLimit)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -481,28 +489,28 @@ fun EqualizerAndBoostSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, tint = CyanElectric)
+                    Icon(AppIcons.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text("Volume Boost", style = MaterialTheme.typography.titleLarge)
                 }
                 Text(
-                    text = "$volumeBoostPercent%",
+                    text = "$clampedBoost%",
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (volumeBoostPercent > 100) MaterialTheme.colorScheme.error else CyanElectric
+                    color = if (clampedBoost > 100) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
             }
 
             Slider(
-                value = volumeBoostPercent.toFloat(),
-                onValueChange = { onSetVolumeBoost(it.roundToInt().coerceIn(0, 200)) },
-                valueRange = 0f..200f,
+                value = clampedBoost.toFloat(),
+                onValueChange = { onSetVolumeBoost(it.roundToInt().coerceIn(0, safeLimit)) },
+                valueRange = 0f..safeLimit.toFloat(),
                 colors = SliderDefaults.colors(
-                    thumbColor = if (volumeBoostPercent > 100) MaterialTheme.colorScheme.error else CyanElectric,
-                    activeTrackColor = if (volumeBoostPercent > 100) MaterialTheme.colorScheme.error else CyanElectric
+                    thumbColor = if (clampedBoost > 100) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    activeTrackColor = if (clampedBoost > 100) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 ),
                 modifier = Modifier.testTag("volume_boost_slider")
             )
 
-            if (volumeBoostPercent > 100) {
+            if (clampedBoost > 100) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
@@ -514,7 +522,12 @@ fun EqualizerAndBoostSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text(
                             text = "Boost above 100% can cause audio clipping/distortion or speaker strain.",
                             style = MaterialTheme.typography.bodySmall
@@ -523,7 +536,7 @@ fun EqualizerAndBoostSheet(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -534,13 +547,15 @@ fun EqualizerAndBoostSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = CyanElectric)
+                    Icon(AppIcons.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text("Equalizer", style = MaterialTheme.typography.titleLarge)
                 }
                 Switch(
                     checked = equalizer.enabled,
                     onCheckedChange = onToggleEqualizer,
-                    modifier = Modifier.testTag("eq_enable_switch")
+                    modifier = Modifier
+                        .tvFocusHighlight(RoundedCornerShape(16.dp))
+                        .testTag("eq_enable_switch")
                 )
             }
 
@@ -555,7 +570,8 @@ fun EqualizerAndBoostSheet(
                         FilterChip(
                             selected = equalizer.enabled && equalizer.presetIndex == idx,
                             onClick = { onSelectPreset(idx) },
-                            label = { Text(name) }
+                            label = { Text(name) },
+                            modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp))
                         )
                     }
                 }
@@ -566,7 +582,11 @@ fun EqualizerAndBoostSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Pre-Amp", style = MaterialTheme.typography.labelLarge)
-                Text(String.format(Locale.US, "%+.1f dB", equalizer.preAmpDb), style = MaterialTheme.typography.labelLarge, color = CyanElectric)
+                Text(
+                    String.format(Locale.US, "%+.1f dB", equalizer.preAmpDb),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
             Slider(
                 value = equalizer.preAmpDb,
@@ -596,7 +616,7 @@ fun EqualizerAndBoostSheet(
                     Text(
                         text = String.format(Locale.US, "%+.0f", level),
                         style = MaterialTheme.typography.labelSmall,
-                        color = CyanElectric,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.width(34.dp)
                     )
                 }
@@ -638,14 +658,14 @@ fun SleepTimerSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = CyanElectric)
+                    Icon(AppIcons.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text("Sleep Timer", style = MaterialTheme.typography.titleLarge)
                 }
                 if (currentMode != SleepTimerMode.OFF) {
                     Text(
                         text = if (currentMode == SleepTimerMode.END_OF_VIDEO) "End of video" else FormatUtils.formatDuration(remainingMs),
                         style = MaterialTheme.typography.labelLarge,
-                        color = CyanElectric
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -668,12 +688,13 @@ fun SleepTimerSheet(
                             onSelectSleepTimer(mode, 0)
                             onDismiss()
                         },
-                        label = { Text(mode.label) }
+                        label = { Text(mode.label) },
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp))
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text("Custom Minutes", style = MaterialTheme.typography.titleSmall)
             Row(
@@ -695,7 +716,8 @@ fun SleepTimerSheet(
                         onSelectSleepTimer(SleepTimerMode.CUSTOM, mins)
                         onDismiss()
                     },
-                    enabled = (customMinutes.toIntOrNull() ?: 0) >= 1
+                    enabled = (customMinutes.toIntOrNull() ?: 0) >= 1,
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
                     Text("Set")
                 }
@@ -722,7 +744,8 @@ fun PlayerMoreSheet(
     onEnterPopupPlayer: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    popupPlayerEnabled: Boolean = true
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -743,14 +766,13 @@ fun PlayerMoreSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.Tune, contentDescription = null, tint = CyanElectric)
+                Icon(AppIcons.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Player Tools", style = MaterialTheme.typography.titleLarge)
             }
 
-            // Night Mode Warm Overlay
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = ObsidianSurfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -758,7 +780,7 @@ fun PlayerMoreSheet(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.NightsStay, contentDescription = null, tint = CyanElectric)
+                        Icon(AppIcons.NightsStay, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Night Mode Filter", style = MaterialTheme.typography.titleSmall)
@@ -771,7 +793,9 @@ fun PlayerMoreSheet(
                         Switch(
                             checked = nightModeEnabled,
                             onCheckedChange = { onSetNightMode(it, nightModeWarmth) },
-                            modifier = Modifier.testTag("night_mode_switch")
+                            modifier = Modifier
+                                .tvFocusHighlight(RoundedCornerShape(16.dp))
+                                .testTag("night_mode_switch")
                         )
                     }
                     if (nightModeEnabled) {
@@ -787,7 +811,7 @@ fun PlayerMoreSheet(
             if (!isAudioItem) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = ObsidianSurfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -796,7 +820,7 @@ fun PlayerMoreSheet(
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Headphones, contentDescription = null, tint = CyanElectric)
+                        Icon(AppIcons.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Audio-Only Mode", style = MaterialTheme.typography.titleSmall)
@@ -812,7 +836,9 @@ fun PlayerMoreSheet(
                                 onToggleAudioOnly(it)
                                 onDismiss()
                             },
-                            modifier = Modifier.testTag("audio_only_switch")
+                            modifier = Modifier
+                                .tvFocusHighlight(RoundedCornerShape(16.dp))
+                                .testTag("audio_only_switch")
                         )
                     }
                 }
@@ -824,20 +850,28 @@ fun PlayerMoreSheet(
             ) {
                 OutlinedButton(
                     onClick = onToggleShuffle,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = if (shuffleEnabled) CyanElectric else MaterialTheme.colorScheme.onSurface)
+                    Icon(
+                        AppIcons.Shuffle,
+                        contentDescription = null,
+                        tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(if (shuffleEnabled) "Shuffle On" else "Shuffle Off")
                 }
                 OutlinedButton(
                     onClick = onCycleRepeat,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
                     Icon(
-                        imageVector = if (repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        imageVector = if (repeatMode == RepeatMode.ONE) AppIcons.RepeatOne else AppIcons.Repeat,
                         contentDescription = null,
-                        tint = if (repeatMode != RepeatMode.OFF) CyanElectric else MaterialTheme.colorScheme.onSurface
+                        tint = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(repeatMode.label)
@@ -856,24 +890,28 @@ fun PlayerMoreSheet(
                         },
                         modifier = Modifier
                             .weight(1f)
+                            .tvFocusHighlight(RoundedCornerShape(24.dp))
                             .testTag("screenshot_button")
                     ) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = null)
+                        Icon(AppIcons.CameraAlt, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("Screenshot")
                     }
-                    Button(
-                        onClick = {
-                            onDismiss()
-                            onEnterPopupPlayer()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("popup_player_button")
-                    ) {
-                        Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Popup Player")
+                    if (popupPlayerEnabled) {
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                onEnterPopupPlayer()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .tvFocusHighlight(RoundedCornerShape(24.dp))
+                                .testTag("popup_player_button")
+                        ) {
+                            Icon(AppIcons.PictureInPicture, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Popup Player")
+                        }
                     }
                 }
             }
@@ -884,12 +922,14 @@ fun PlayerMoreSheet(
             ) {
                 OutlinedButton(
                     onClick = { onToggleFavorite() },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         contentDescription = null,
-                        tint = if (isFavorite) CyanElectric else MaterialTheme.colorScheme.onSurface
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(if (isFavorite) "Favourited" else "Favourite")
@@ -899,9 +939,11 @@ fun PlayerMoreSheet(
                         onDismiss()
                         onAddToPlaylist()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(RoundedCornerShape(24.dp))
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
+                    Icon(AppIcons.PlaylistAdd, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Playlist")
                 }
@@ -917,11 +959,12 @@ private fun TrackRow(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (track.isSelected) MaterialTheme.colorScheme.primaryContainer else ObsidianSurfaceVariant,
-        border = if (track.isSelected) BorderStroke(1.dp, CyanElectric.copy(alpha = 0.5f)) else null,
+        color = if (track.isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        border = if (track.isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
+            .tvFocusHighlight(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -939,7 +982,7 @@ private fun TrackRow(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Selected",
-                    tint = CyanElectric,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }

@@ -48,12 +48,14 @@ class PopupOverlayController(
         }
 
         val density = context.resources.displayMetrics.density
-        val initialWidth = (300 * density).toInt()
-        val initialHeight = (196 * density).toInt()
-        val minWidth = (200 * density).toInt()
-        val minHeight = (140 * density).toInt()
         val screenWidth = context.resources.displayMetrics.widthPixels
         val screenHeight = context.resources.displayMetrics.heightPixels
+        val minWidth = (180 * density).toInt()
+        val minHeight = (120 * density).toInt()
+        val initialWidth = (state.popupSizePreset.widthDp * density).toInt()
+            .coerceIn(minWidth, (screenWidth - 24).coerceAtLeast(minWidth))
+        val initialHeight = (state.popupSizePreset.heightDp * density).toInt()
+            .coerceIn(minHeight, (screenHeight / 2).coerceAtLeast(minHeight))
 
         val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY

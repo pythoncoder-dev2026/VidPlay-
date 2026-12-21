@@ -6,9 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,22 +16,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.python.vidplay.VidPlayApplication
 import com.python.vidplay.data.model.MediaItem
-import com.python.vidplay.ui.theme.CyanContainer
-import com.python.vidplay.ui.theme.CyanElectric
-import com.python.vidplay.ui.theme.ObsidianSurfaceBright
-import com.python.vidplay.ui.theme.VioletGlow
+import com.python.vidplay.ui.theme.AppIcons
 
 @Composable
 fun MediaThumbnail(
     item: MediaItem,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape
 ) {
     val context = LocalContext.current
     val thumbnailManager = remember(context) {
@@ -43,23 +40,20 @@ fun MediaThumbnail(
     var bitmap by remember(item.uriString) {
         mutableStateOf<Bitmap?>(thumbnailManager.getCached(item.uriString))
     }
+    var loadFailed by remember(item.uriString) { mutableStateOf(false) }
 
     LaunchedEffect(item.uriString) {
         if (bitmap == null) {
-            bitmap = thumbnailManager.loadThumbnail(item)
+            val loaded = thumbnailManager.loadThumbnail(item)
+            bitmap = loaded
+            loadFailed = loaded == null
         }
     }
 
     Box(
-        modifier = modifier.background(
-            Brush.linearGradient(
-                colors = if (item.isAudio) {
-                    listOf(CyanContainer, ObsidianSurfaceBright)
-                } else {
-                    listOf(ObsidianSurfaceBright, MaterialTheme.colorScheme.surface)
-                }
-            )
-        ),
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
         val bmp = bitmap
@@ -72,9 +66,13 @@ fun MediaThumbnail(
             )
         } else {
             Icon(
-                imageVector = if (item.isAudio) Icons.Rounded.AudioFile else Icons.Rounded.Movie,
+                imageVector = if (item.isAudio) AppIcons.AudioFile else AppIcons.Movie,
                 contentDescription = null,
-                tint = if (item.isAudio) CyanElectric else VioletGlow.copy(alpha = 0.75f),
+                tint = if (loadFailed) {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                },
                 modifier = Modifier.size(28.dp)
             )
         }

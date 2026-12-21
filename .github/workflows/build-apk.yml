@@ -1,4 +1,4 @@
-name: Build vidPlay APK
+name: Build vidPlay Release APKs
 
 on:
   push:
@@ -20,29 +20,35 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Create debug keystore if missing
+      - name: Create upload keystore if missing
         run: |
-          if [ ! -f debug.keystore ]; then
+          if [ ! -f my-upload-key.jks ]; then
             keytool -genkeypair -v \
-              -keystore debug.keystore \
+              -keystore my-upload-key.jks \
               -storepass android \
-              -alias androiddebugkey \
+              -alias upload \
               -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=vidPlay Release,O=vidPlay,C=US"
           fi
 
-      - name: Set up Gradle (latest)
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: current
 
-      - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Build split release APKs
+        env:
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+        run: gradle assembleRelease --stacktrace
 
-      - name: Upload APK
+      - name: List APK sizes
+        run: ls -lh app/build/outputs/apk/release/*.apk
+
+      - name: Upload release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: vidPlay-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: vidPlay-release-apks
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error

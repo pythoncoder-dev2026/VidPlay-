@@ -18,8 +18,54 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    ndk {
-      abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    val isReleaseBuild = gradle.startParameter.taskNames.any {
+      it.contains("Release", ignoreCase = true)
+    }
+    if (!isReleaseBuild) {
+      ndk {
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      }
+    }
+  }
+
+  val isReleaseBuild = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+  }
+
+  if (isReleaseBuild) {
+    splits {
+      abi {
+        isEnable = true
+        reset()
+        include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        isUniversalApk = true
+      }
+    }
+  }
+
+  androidResources {
+    localeFilters += listOf("en")
+  }
+
+  packaging {
+    resources {
+      excludes += listOf(
+        "META-INF/LICENSE*",
+        "META-INF/NOTICE*",
+        "META-INF/*.version",
+        "META-INF/AL2.0",
+        "META-INF/LGPL2.1",
+        "DebugProbesKt.bin",
+        "kotlin/**",
+        "**/*.kotlin_builtins",
+        "**/*.kotlin_metadata",
+        "META-INF/services/javax.*"
+      )
+    }
+    jniLibs {
+      useLegacyPackaging = true
+      excludes += listOf("**/lib*_debug.so")
+      pickFirsts += listOf("**/libc++_shared.so")
     }
   }
 
@@ -73,10 +119,14 @@ android {
 }
 
 dependencies {
+  constraints {
+    implementation("androidx.fragment:fragment:1.3.6") {
+      because("libvlc-all pulls legacy-support-v4 -> fragment:1.0.0 which fails lintVitalRelease ActivityResult check")
+    }
+  }
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.material.icons.core)
-  implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
@@ -90,7 +140,6 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.media)
   implementation(libs.androidx.media3.common)
-  implementation(libs.androidx.media3.effect)
   implementation(libs.androidx.media3.transformer)
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)

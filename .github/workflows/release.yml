@@ -1,0 +1,77 @@
+name: Release vidPlay
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (example: v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Create upload keystore if missing
+        run: |
+          if [ ! -f my-upload-key.jks ]; then
+            keytool -genkeypair -v \
+              -keystore my-upload-key.jks \
+              -storepass android \
+              -alias upload \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=vidPlay Release,O=vidPlay,C=US"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: current
+
+      - name: Build split release APKs
+        env:
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+        run: gradle assembleRelease --stacktrace
+
+      - name: Upload release APKs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vidPlay-release-apks
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.version }}"
+          APKS=$(find app/build/outputs/apk/release -name "*.apk" | sort)
+
+          if [ -z "$APKS" ]; then
+            echo "No APK files found."
+            exit 1
+          fi
+
+          gh release create "$TAG" $APKS \
+            --target "${{ github.sha }}" \
+            --title "vidPlay $TAG" \
+            --notes "vidPlay $TAG. Download the APK that matches your device:
+          - arm64-v8a: most modern phones and tablets
+          - armeabi-v7a: older 32-bit devices
+          - x86 / x86_64: emulators and some Chromebooks
+          - universal: works on any device (larger file)"

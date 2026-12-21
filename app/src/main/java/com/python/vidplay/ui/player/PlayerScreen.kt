@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.media.AudioManager
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -13,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -38,29 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -90,11 +73,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
@@ -112,15 +100,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.python.vidplay.data.local.PlaylistWithCount
 import com.python.vidplay.data.model.AspectRatioMode
 import com.python.vidplay.data.model.MediaItem
+import com.python.vidplay.data.model.OrientationMode
 import com.python.vidplay.data.model.SleepTimerMode
 import com.python.vidplay.player.PlaybackService
 import com.python.vidplay.player.PlaybackUiState
 import com.python.vidplay.ui.library.MediaThumbnail
 import com.python.vidplay.ui.media.AddToPlaylistSheet
-import com.python.vidplay.ui.theme.CyanElectric
-import com.python.vidplay.ui.theme.ObsidianBg
-import com.python.vidplay.ui.theme.ObsidianSurface
-import com.python.vidplay.ui.theme.ObsidianSurfaceVariant
+import com.python.vidplay.ui.theme.AppIcons
+import com.python.vidplay.ui.theme.tvFocusHighlight
 import com.python.vidplay.util.FormatUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -146,6 +133,14 @@ fun PlayerScreen(
     nightModeWarmth: Float,
     favoriteKeys: Set<String>,
     playlists: List<PlaylistWithCount>,
+    swipeGesturesEnabled: Boolean = true,
+    swipeSensitivity: Float = 1.0f,
+    doubleTapSkipSeconds: Int = 10,
+    keepScreenOnEnabled: Boolean = true,
+    orientationMode: OrientationMode = OrientationMode.AUTO,
+    popupPlayerEnabled: Boolean = true,
+    volumeBoostLimitPercent: Int = 200,
+    flagSecurePrivateEnabled: Boolean = true,
     onSetNightMode: (Boolean, Float) -> Unit,
     onToggleFavorite: (MediaItem) -> Unit,
     onAddToPlaylist: (Long, String, MediaItem) -> Unit,
@@ -162,6 +157,14 @@ fun PlayerScreen(
     val configuration = LocalConfiguration.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val rootFocusRequester = remember { FocusRequester() }
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
+    val bgColor = MaterialTheme.colorScheme.background
+    val skipMs = (doubleTapSkipSeconds.coerceIn(5, 60)) * 1000L
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isLocked by remember { mutableStateOf(false) }
@@ -196,9 +199,18 @@ fun PlayerScreen(
     var isSliderScrubbing by remember { mutableStateOf(false) }
     var sliderScrubMs by remember { mutableLongStateOf(0L) }
 
-    // Keep screen on during normal video playback, but allow screen-off during Audio-Only mode
-    DisposableEffect(view, activity, playbackState.audioOnlyMode) {
-        view.keepScreenOn = !playbackState.audioOnlyMode
+    // Apply orientation preference
+    LaunchedEffect(activity, orientationMode) {
+        activity?.requestedOrientation = when (orientationMode) {
+            OrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            OrientationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            OrientationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+    }
+
+    // Keep screen on during normal video playback if enabled in Settings
+    DisposableEffect(view, activity, playbackState.audioOnlyMode, keepScreenOnEnabled) {
+        view.keepScreenOn = keepScreenOnEnabled && !playbackState.audioOnlyMode
         onDispose {
             view.keepScreenOn = false
             activity?.let { act ->
@@ -209,14 +221,14 @@ fun PlayerScreen(
         }
     }
 
-    // Enforce FLAG_SECURE when playing files from the Private Folder
-    val isPrivateItem = playbackState.currentItem?.isPrivate == true
-    DisposableEffect(activity, isPrivateItem) {
-        if (isPrivateItem) {
+    // Enforce FLAG_SECURE when playing files from the Private Folder (when enabled)
+    val shouldSecure = flagSecurePrivateEnabled && playbackState.currentItem?.isPrivate == true
+    DisposableEffect(activity, shouldSecure) {
+        if (shouldSecure) {
             activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         onDispose {
-            if (isPrivateItem) {
+            if (shouldSecure) {
                 activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }
@@ -252,6 +264,10 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        runCatching { rootFocusRequester.requestFocus() }
+    }
+
     BackHandler(enabled = !isInPictureInPicture) {
         if (isLocked) {
             controlsVisible = true
@@ -279,6 +295,9 @@ fun PlayerScreen(
     val currentService by rememberUpdatedState(serviceInstance)
     val currentLocked by rememberUpdatedState(isLocked)
     val currentIsPip by rememberUpdatedState(isInPictureInPicture)
+    val currentSwipeEnabled by rememberUpdatedState(swipeGesturesEnabled)
+    val currentSwipeSensitivity by rememberUpdatedState(swipeSensitivity)
+    val currentSkipMs by rememberUpdatedState(skipMs)
 
     val audioManager = remember(context) {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -300,6 +319,97 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .clipToBounds()
+            .focusRequester(rootFocusRequester)
+            .focusable()
+            .onPreviewKeyEvent { ev ->
+                if (ev.type != KeyEventType.KeyDown || currentIsPip) return@onPreviewKeyEvent false
+                val svc = currentService
+                when (ev.nativeKeyEvent.keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                    KeyEvent.KEYCODE_SPACE -> {
+                        if (!currentLocked) {
+                            svc?.togglePlayPause()
+                            controlsVisible = true
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                        svc?.resume()
+                        controlsVisible = true
+                        true
+                    }
+                    KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                        svc?.pause()
+                        controlsVisible = true
+                        true
+                    }
+                    KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                        if (!currentLocked) {
+                            svc?.seekBy(-currentSkipMs)
+                            doubleTapAlignStart = true
+                            doubleTapIndicator = "-${currentSkipMs / 1000L}s"
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                        if (!currentLocked) {
+                            svc?.seekBy(currentSkipMs)
+                            doubleTapAlignStart = false
+                            doubleTapIndicator = "+${currentSkipMs / 1000L}s"
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                        if (!currentLocked) {
+                            svc?.playNext()
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                        if (!currentLocked) {
+                            svc?.playPrevious()
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        if (!controlsVisible && !currentLocked) {
+                            svc?.seekBy(-currentSkipMs)
+                            doubleTapAlignStart = true
+                            doubleTapIndicator = "-${currentSkipMs / 1000L}s"
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (!controlsVisible && !currentLocked) {
+                            svc?.seekBy(currentSkipMs)
+                            doubleTapAlignStart = false
+                            doubleTapIndicator = "+${currentSkipMs / 1000L}s"
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER -> {
+                        if (!controlsVisible) {
+                            controlsVisible = true
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (!controlsVisible) {
+                            controlsVisible = true
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_MENU -> {
+                        if (!currentLocked) {
+                            showMoreSheet = true
+                            true
+                        } else false
+                    }
+                    else -> false
+                }
+            }
     ) {
         val boxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val boxHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -328,7 +438,7 @@ fun PlayerScreen(
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(ObsidianSurfaceVariant, ObsidianBg)
+                            colors = listOf(surfaceVariantColor, bgColor)
                         )
                     ),
                 contentAlignment = Alignment.Center
@@ -341,7 +451,7 @@ fun PlayerScreen(
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         tonalElevation = 8.dp,
-                        border = BorderStroke(1.5.dp, CyanElectric.copy(alpha = 0.4f)),
+                        border = BorderStroke(1.5.dp, primaryColor.copy(alpha = 0.4f)),
                         modifier = Modifier.size(if (isInPictureInPicture) 80.dp else 190.dp)
                     ) {
                         playbackState.currentItem?.let { item ->
@@ -352,6 +462,7 @@ fun PlayerScreen(
                         Text(
                             text = playbackState.currentItem?.title ?: "",
                             style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -359,19 +470,19 @@ fun PlayerScreen(
                             Text(
                                 text = artist,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = CyanElectric
+                                color = primaryColor
                             )
                         }
                         if (playbackState.audioOnlyMode) {
                             Surface(
                                 shape = CircleShape,
-                                color = CyanElectric.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.4f))
+                                color = primaryColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.4f))
                             ) {
                                 Text(
                                     text = "Audio-only mode • Screen can turn off",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = CyanElectric,
+                                    color = primaryColor,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
@@ -390,7 +501,7 @@ fun PlayerScreen(
             )
         }
 
-        // Gesture capture layer (disabled in PiP): preserves 1-finger swipe & double-tap + adds 2-finger pinch/pan
+        // Gesture capture layer (disabled in PiP)
         if (!isInPictureInPicture) {
             Box(
                 modifier = Modifier
@@ -402,16 +513,17 @@ fun PlayerScreen(
                                 if (currentLocked || currentIsPip) return@detectTapGestures
                                 val svc = currentService ?: return@detectTapGestures
                                 val xFraction = offset.x / boxWidthPx
+                                val secs = currentSkipMs / 1000L
                                 when {
                                     xFraction < 0.35f -> {
-                                        svc.seekBy(-10_000L)
+                                        svc.seekBy(-currentSkipMs)
                                         doubleTapAlignStart = true
-                                        doubleTapIndicator = "-10s"
+                                        doubleTapIndicator = "-${secs}s"
                                     }
                                     xFraction > 0.65f -> {
-                                        svc.seekBy(10_000L)
+                                        svc.seekBy(currentSkipMs)
                                         doubleTapAlignStart = false
-                                        doubleTapIndicator = "+10s"
+                                        doubleTapIndicator = "+${secs}s"
                                     }
                                     else -> {
                                         svc.togglePlayPause()
@@ -488,10 +600,14 @@ fun PlayerScreen(
                                     continue
                                 }
 
+                                if (!currentSwipeEnabled) continue
+
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: continue
                                 val delta = change.positionChange()
                                 totalDx += delta.x
                                 totalDy += delta.y
+
+                                val sens = currentSwipeSensitivity.coerceIn(0.4f, 2.0f)
 
                                 if (dragMode == DragMode.NONE) {
                                     if (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop) {
@@ -509,7 +625,7 @@ fun PlayerScreen(
                                     DragMode.HORIZONTAL_SEEK -> {
                                         change.consume()
                                         val spanMs = if (durMs > 0L) minOf(durMs, 120_000L) else 90_000L
-                                        val deltaMs = ((totalDx / boxWidthPx) * spanMs).toLong()
+                                        val deltaMs = ((totalDx / boxWidthPx) * spanMs * sens).toLong()
                                         targetSeekMs = if (durMs > 0L) {
                                             (startPosMs + deltaMs).coerceIn(0L, durMs)
                                         } else {
@@ -522,7 +638,7 @@ fun PlayerScreen(
                                     }
                                     DragMode.LEFT_BRIGHTNESS -> {
                                         change.consume()
-                                        val deltaBright = (-delta.y / (boxHeightPx * 0.65f))
+                                        val deltaBright = (-delta.y / (boxHeightPx * 0.65f)) * sens
                                         currentBrightness = (currentBrightness + deltaBright).coerceIn(0.01f, 1.0f)
                                         activity?.window?.let { win ->
                                             val lp = win.attributes
@@ -530,19 +646,19 @@ fun PlayerScreen(
                                             win.attributes = lp
                                         }
                                         val pct = (currentBrightness * 100f).roundToInt()
-                                        gestureHudIcon = Icons.Rounded.BrightnessHigh
+                                        gestureHudIcon = AppIcons.BrightnessHigh
                                         gestureHudLabel = "$pct%"
                                         gestureHudSubLabel = "Brightness"
                                         gestureHudProgress = currentBrightness
                                     }
                                     DragMode.RIGHT_VOLUME -> {
                                         change.consume()
-                                        val deltaVol = (-delta.y / (boxHeightPx * 0.65f)) * maxVol
+                                        val deltaVol = (-delta.y / (boxHeightPx * 0.65f)) * maxVol * sens
                                         accumVolume = (accumVolume + deltaVol).coerceIn(0f, maxVol.toFloat())
                                         val newVol = accumVolume.roundToInt().coerceIn(0, maxVol)
                                         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
                                         val pct = if (maxVol > 0) ((newVol.toFloat() / maxVol) * 100f).roundToInt() else 0
-                                        gestureHudIcon = Icons.AutoMirrored.Rounded.VolumeUp
+                                        gestureHudIcon = AppIcons.VolumeUp
                                         gestureHudLabel = "$pct%"
                                         gestureHudSubLabel = "Volume"
                                         gestureHudProgress = if (maxVol > 0) newVol.toFloat() / maxVol else 0f
@@ -559,22 +675,23 @@ fun PlayerScreen(
         if (!isInPictureInPicture && playbackState.audioOnlyMode) {
             Surface(
                 shape = CircleShape,
-                color = CyanElectric,
+                color = primaryColor,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 118.dp)
                     .clip(CircleShape)
+                    .tvFocusHighlight(CircleShape)
                     .clickable { serviceInstance?.setAudioOnlyMode(false) }
                     .testTag("restore_video_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Visibility, contentDescription = null, tint = ObsidianBg)
-                    Text("Restore Video", style = MaterialTheme.typography.labelLarge, color = ObsidianBg)
+                    Icon(AppIcons.Visibility, contentDescription = null, tint = onPrimaryColor)
+                    Text("Restore Video", style = MaterialTheme.typography.labelLarge, color = onPrimaryColor)
                 }
             }
         }
@@ -590,16 +707,16 @@ fun PlayerScreen(
                 Surface(
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.65f),
-                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.6f))
+                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.6f))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            imageVector = if (doubleTapAlignStart) Icons.Rounded.Replay10 else Icons.Rounded.Forward10,
+                            imageVector = if (doubleTapAlignStart) AppIcons.Replay10 else AppIcons.Forward10,
                             contentDescription = null,
-                            tint = CyanElectric,
+                            tint = primaryColor,
                             modifier = Modifier.size(30.dp)
                         )
                         Text(text = label, style = MaterialTheme.typography.labelLarge, color = Color.White)
@@ -614,7 +731,7 @@ fun PlayerScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = Color.Black.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.4f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -624,16 +741,16 @@ fun PlayerScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         gestureHudIcon?.let { icon ->
-                            Icon(imageVector = icon, contentDescription = null, tint = CyanElectric, modifier = Modifier.size(28.dp))
+                            Icon(imageVector = icon, contentDescription = null, tint = primaryColor, modifier = Modifier.size(28.dp))
                         }
                         Text(text = mainText, style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         gestureHudSubLabel?.let { sub ->
-                            Text(text = sub, style = MaterialTheme.typography.labelMedium, color = CyanElectric)
+                            Text(text = sub, style = MaterialTheme.typography.labelMedium, color = primaryColor)
                         }
                         if (gestureHudProgress >= 0f) {
                             LinearProgressIndicator(
                                 progress = { gestureHudProgress.coerceIn(0f, 1f) },
-                                color = CyanElectric,
+                                color = primaryColor,
                                 trackColor = Color.White.copy(alpha = 0.2f),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -651,12 +768,14 @@ fun PlayerScreen(
             Surface(
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.72f),
-                border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.6f)),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(top = 64.dp, end = 16.dp)
+                    .sizeIn(minHeight = 48.dp)
                     .clip(CircleShape)
+                    .tvFocusHighlight(CircleShape)
                     .clickable {
                         zoomScale = 1f
                         panOffset = Offset.Zero
@@ -664,11 +783,11 @@ fun PlayerScreen(
                     .testTag("reset_zoom_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(Icons.Rounded.RestartAlt, contentDescription = "Reset zoom", tint = CyanElectric, modifier = Modifier.size(16.dp))
+                    Icon(AppIcons.RestartAlt, contentDescription = "Reset zoom", tint = primaryColor, modifier = Modifier.size(16.dp))
                     Text(
                         text = String.format(Locale.US, "Zoom %.1fx • Reset", zoomScale),
                         style = MaterialTheme.typography.labelSmall,
@@ -687,7 +806,7 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        CircularProgressIndicator(color = CyanElectric, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
+                        CircularProgressIndicator(color = primaryColor, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
                         Text(
                             text = if (playbackState.bufferingPercent > 0f) {
                                 "Buffering ${playbackState.bufferingPercent.toInt()}%"
@@ -714,7 +833,7 @@ fun PlayerScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = ObsidianSurface,
+                        color = surfaceColor,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
                     ) {
                         Column(
@@ -728,13 +847,19 @@ fun PlayerScreen(
                             Text("Playback Error", style = MaterialTheme.typography.titleLarge)
                             Text(text = errMsg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = onNavigateBack, modifier = Modifier.weight(1f)) { Text("Back") }
-                                Button(onClick = { serviceInstance?.resume() }, modifier = Modifier.weight(1f)) { Text("Retry") }
+                                OutlinedButton(
+                                    onClick = onNavigateBack,
+                                    modifier = Modifier.weight(1f).tvFocusHighlight(RoundedCornerShape(24.dp))
+                                ) { Text("Back") }
+                                Button(
+                                    onClick = { serviceInstance?.resume() },
+                                    modifier = Modifier.weight(1f).tvFocusHighlight(RoundedCornerShape(24.dp))
+                                ) { Text("Retry") }
                             }
                             if (playbackState.hardwareDecodingEnabled && !playbackState.usingSoftwareFallback) {
                                 OutlinedButton(
                                     onClick = { serviceInstance?.setHardwareDecoding(false) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(24.dp))
                                 ) {
                                     Text("Try Software Decoding")
                                 }
@@ -758,9 +883,10 @@ fun PlayerScreen(
             Surface(
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, CyanElectric.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.6f)),
                 modifier = Modifier
                     .clip(CircleShape)
+                    .tvFocusHighlight(CircleShape)
                     .clickable {
                         isLocked = false
                         controlsVisible = true
@@ -772,7 +898,7 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.LockOpen, contentDescription = "Unlock screen", tint = CyanElectric)
+                    Icon(AppIcons.LockOpen, contentDescription = "Unlock screen", tint = primaryColor)
                     Text("Unlock Controls", color = Color.White, style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -805,7 +931,12 @@ fun PlayerScreen(
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("player_back_button")) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("player_back_button")
+                    ) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
 
@@ -855,36 +986,66 @@ fun PlayerScreen(
                     }
 
                     if (supportsPip && playbackState.currentItem?.isAudio == false && !playbackState.audioOnlyMode) {
-                        IconButton(onClick = onEnterPip, modifier = Modifier.testTag("pip_button")) {
-                            Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = "Picture in Picture", tint = Color.White)
+                        IconButton(
+                            onClick = onEnterPip,
+                            modifier = Modifier
+                                .tvFocusHighlight(CircleShape)
+                                .testTag("pip_button")
+                        ) {
+                            Icon(AppIcons.PictureInPicture, contentDescription = "Picture in Picture", tint = Color.White)
                         }
                     }
 
-                    IconButton(onClick = { showEqualizerSheet = true }, modifier = Modifier.testTag("eq_button")) {
+                    IconButton(
+                        onClick = { showEqualizerSheet = true },
+                        modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("eq_button")
+                    ) {
                         Icon(
-                            Icons.Rounded.Equalizer,
+                            AppIcons.Equalizer,
                             contentDescription = "Equalizer and volume boost",
-                            tint = if (playbackState.equalizer.enabled || playbackState.volumeBoostPercent > 100) CyanElectric else Color.White
+                            tint = if (playbackState.equalizer.enabled || playbackState.volumeBoostPercent > 100) primaryColor else Color.White
                         )
                     }
 
-                    IconButton(onClick = { showSleepTimerSheet = true }, modifier = Modifier.testTag("sleep_timer_button")) {
+                    IconButton(
+                        onClick = { showSleepTimerSheet = true },
+                        modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("sleep_timer_button")
+                    ) {
                         Icon(
-                            Icons.Rounded.Bedtime,
+                            AppIcons.Bedtime,
                             contentDescription = "Sleep timer",
-                            tint = if (playbackState.sleepTimerMode != SleepTimerMode.OFF) CyanElectric else Color.White
+                            tint = if (playbackState.sleepTimerMode != SleepTimerMode.OFF) primaryColor else Color.White
                         )
                     }
 
-                    IconButton(onClick = { showSubtitlesSheet = true }, modifier = Modifier.testTag("subtitles_button")) {
-                        Icon(Icons.Rounded.Subtitles, contentDescription = "Subtitles", tint = Color.White)
+                    IconButton(
+                        onClick = { showSubtitlesSheet = true },
+                        modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("subtitles_button")
+                    ) {
+                        Icon(AppIcons.Subtitles, contentDescription = "Subtitles", tint = Color.White)
                     }
 
-                    IconButton(onClick = { showAudioSheet = true }, modifier = Modifier.testTag("audio_track_button")) {
-                        Icon(Icons.Rounded.Audiotrack, contentDescription = "Audio track and decoder", tint = Color.White)
+                    IconButton(
+                        onClick = { showAudioSheet = true },
+                        modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("audio_track_button")
+                    ) {
+                        Icon(AppIcons.Audiotrack, contentDescription = "Audio track and decoder", tint = Color.White)
                     }
 
-                    IconButton(onClick = { showMoreSheet = true }, modifier = Modifier.testTag("player_more_button")) {
+                    IconButton(
+                        onClick = { showMoreSheet = true },
+                        modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("player_more_button")
+                    ) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = "More tools", tint = Color.White)
                     }
                 }
@@ -898,51 +1059,64 @@ fun PlayerScreen(
                     IconButton(
                         onClick = { serviceInstance?.playPrevious() },
                         enabled = playbackState.hasPrevious || playbackState.currentPositionMs > 4000L,
-                        modifier = Modifier.size(52.dp).testTag("prev_button")
+                        modifier = Modifier
+                            .size(52.dp)
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("prev_button")
                     ) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
+                        Icon(AppIcons.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
 
                     IconButton(
-                        onClick = { serviceInstance?.seekBy(-10_000L) },
-                        modifier = Modifier.size(52.dp).testTag("rewind_10_button")
+                        onClick = { serviceInstance?.seekBy(-skipMs) },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("rewind_10_button")
                     ) {
-                        Icon(Icons.Rounded.Replay10, contentDescription = "Rewind 10 seconds", tint = Color.White, modifier = Modifier.size(34.dp))
+                        Icon(AppIcons.Replay10, contentDescription = "Rewind ${skipMs / 1000L} seconds", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
 
                     Surface(
                         shape = CircleShape,
-                        color = CyanElectric,
+                        color = primaryColor,
                         modifier = Modifier
                             .size(68.dp)
                             .clip(CircleShape)
+                            .tvFocusHighlight(CircleShape, Color.White)
                             .clickable { serviceInstance?.togglePlayPause() }
                             .testTag("play_pause_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                imageVector = if (playbackState.isPlaying) AppIcons.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                                tint = ObsidianBg,
+                                tint = onPrimaryColor,
                                 modifier = Modifier.size(38.dp)
                             )
                         }
                     }
 
                     IconButton(
-                        onClick = { serviceInstance?.seekBy(10_000L) },
-                        modifier = Modifier.size(52.dp).testTag("forward_10_button")
+                        onClick = { serviceInstance?.seekBy(skipMs) },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("forward_10_button")
                     ) {
-                        Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(34.dp))
+                        Icon(AppIcons.Forward10, contentDescription = "Forward ${skipMs / 1000L} seconds", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
 
                     IconButton(
                         onClick = { serviceInstance?.playNext() },
                         enabled = playbackState.hasNext,
-                        modifier = Modifier.size(52.dp).testTag("next_button")
+                        modifier = Modifier
+                            .size(52.dp)
+                            .tvFocusHighlight(CircleShape)
+                            .testTag("next_button")
                     ) {
                         Icon(
-                            Icons.Rounded.SkipNext,
+                            AppIcons.SkipNext,
                             contentDescription = "Next",
                             tint = if (playbackState.hasNext) Color.White else Color.White.copy(alpha = 0.35f),
                             modifier = Modifier.size(34.dp)
@@ -985,8 +1159,8 @@ fun PlayerScreen(
                             },
                             enabled = durMs > 0L,
                             colors = SliderDefaults.colors(
-                                thumbColor = CyanElectric,
-                                activeTrackColor = CyanElectric,
+                                thumbColor = primaryColor,
+                                activeTrackColor = primaryColor,
                                 inactiveTrackColor = Color.White.copy(alpha = 0.28f)
                             ),
                             modifier = Modifier
@@ -1002,7 +1176,10 @@ fun PlayerScreen(
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
-                            modifier = Modifier.clickable { showRemainingTime = !showRemainingTime }
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clickable { showRemainingTime = !showRemainingTime }
+                                .padding(horizontal = 4.dp, vertical = 14.dp)
                         )
                     }
 
@@ -1024,14 +1201,14 @@ fun PlayerScreen(
                         )
 
                         PlayerActionButton(
-                            icon = Icons.Rounded.Speed,
+                            icon = AppIcons.Speed,
                             label = "${playbackState.playbackSpeed}x".replace(".0x", "x"),
                             onClick = { showSpeedSheet = true },
                             tag = "speed_button"
                         )
 
                         PlayerActionButton(
-                            icon = Icons.Rounded.AspectRatio,
+                            icon = AppIcons.AspectRatio,
                             label = playbackState.aspectRatioMode.label,
                             onClick = {
                                 val modes = AspectRatioMode.entries
@@ -1043,7 +1220,7 @@ fun PlayerScreen(
 
                         if (playbackState.currentItem?.isAudio == false && !playbackState.audioOnlyMode) {
                             PlayerActionButton(
-                                icon = Icons.Rounded.CameraAlt,
+                                icon = AppIcons.CameraAlt,
                                 label = "Capture",
                                 onClick = triggerScreenshot,
                                 tag = "hud_screenshot_button"
@@ -1051,7 +1228,7 @@ fun PlayerScreen(
                         }
 
                         PlayerActionButton(
-                            icon = Icons.Rounded.ScreenRotation,
+                            icon = AppIcons.ScreenRotation,
                             label = "Rotate",
                             onClick = {
                                 activity?.let { act ->
@@ -1067,7 +1244,7 @@ fun PlayerScreen(
                         )
 
                         PlayerActionButton(
-                            icon = Icons.Rounded.Headphones,
+                            icon = AppIcons.Headphones,
                             label = "Background",
                             onClick = onEnterBackgroundPlay,
                             tag = "background_play_button"
@@ -1077,7 +1254,7 @@ fun PlayerScreen(
             }
         }
 
-        // Snackbar inside PlayerScreen (e.g. screenshot saved or overlay denied notice)
+        // Snackbar inside PlayerScreen
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
@@ -1126,6 +1303,7 @@ fun PlayerScreen(
         EqualizerAndBoostSheet(
             equalizer = playbackState.equalizer,
             volumeBoostPercent = playbackState.volumeBoostPercent,
+            volumeBoostLimitPercent = volumeBoostLimitPercent,
             onSetVolumeBoost = { pct -> serviceInstance?.setVolumeBoostPercent(pct) },
             onToggleEqualizer = { en -> serviceInstance?.setEqualizerEnabled(en) },
             onSelectPreset = { idx -> serviceInstance?.selectEqualizerPreset(idx) },
@@ -1154,6 +1332,7 @@ fun PlayerScreen(
             shuffleEnabled = playbackState.shuffleEnabled,
             repeatMode = playbackState.repeatMode,
             isFavorite = currentItem != null && favoriteKeys.contains(currentItem.mediaKey),
+            popupPlayerEnabled = popupPlayerEnabled,
             onSetNightMode = onSetNightMode,
             onToggleAudioOnly = { en -> serviceInstance?.setAudioOnlyMode(en) },
             onToggleShuffle = { serviceInstance?.toggleShuffle() },
@@ -1192,7 +1371,7 @@ private fun SmallHudTag(text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = CyanElectric,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -1208,7 +1387,9 @@ private fun PlayerActionButton(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
+            .tvFocusHighlight(RoundedCornerShape(10.dp), Color.White)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag(tag)

@@ -45,6 +45,8 @@ import com.python.vidplay.data.model.AspectRatioMode
 import com.python.vidplay.data.model.MediaItem
 import com.python.vidplay.data.model.RepeatMode
 import com.python.vidplay.data.model.SleepTimerMode
+import com.python.vidplay.data.model.SubtitleBgPreset
+import com.python.vidplay.data.model.SubtitleColorPreset
 import com.python.vidplay.data.model.SubtitleSizePreset
 import com.python.vidplay.data.model.TrackOption
 import kotlinx.coroutines.CoroutineScope
@@ -153,18 +155,29 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
         loadInitialEqualizerMetadata()
 
         serviceScope.launch {
-            val prefs = (application as VidPlayApplication).preferencesRepository.preferencesFlow.first()
+            val prefsRepo = (application as VidPlayApplication).preferencesRepository
+            val prefs = prefsRepo.preferencesFlow.first()
             val bandCount = runCatching { MediaPlayer.Equalizer.getBandCount() }.getOrDefault(10)
             val bands = if (prefs.eqBands.size == bandCount) {
                 prefs.eqBands
             } else {
                 List(bandCount) { 0f }
             }
+            val clampedVol = prefs.volumeBoostPercent.coerceIn(0, prefs.volumeBoostLimitPercent)
             _uiState.update { state ->
                 state.copy(
                     hardwareDecodingEnabled = prefs.hardwareDecoding,
+                    aspectRatioMode = prefs.defaultAspectRatio,
                     subtitleSizePreset = prefs.subtitleSize,
-                    volumeBoostPercent = prefs.volumeBoostPercent,
+                    subtitleColorPreset = prefs.subtitleColor,
+                    subtitleBgPreset = prefs.subtitleBackground,
+                    autoLoadSrt = prefs.autoLoadSrt,
+                    defaultAudioLanguage = prefs.defaultAudioLanguage,
+                    volumeBoostPercent = clampedVol,
+                    volumeBoostLimitPercent = prefs.volumeBoostLimitPercent,
+                    backgroundPlayEnabled = prefs.backgroundPlayEnabled,
+                    popupSizePreset = prefs.popupSize,
+                    screenshotFolder = prefs.screenshotFolder,
                     equalizer = state.equalizer.copy(
                         enabled = prefs.eqEnabled,
                         presetIndex = prefs.eqPresetIndex,
@@ -174,17 +187,42 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                 )
             }
             applyEqualizerFromState()
-            mediaPlayer.volume = prefs.volumeBoostPercent.coerceIn(0, 200)
+            applyAspectRatio(prefs.defaultAspectRatio)
+            mediaPlayer.volume = clampedVol
+
+            prefsRepo.preferencesFlow.collect { updated ->
+                val newVol = _uiState.value.volumeBoostPercent.coerceIn(0, updated.volumeBoostLimitPercent)
+                _uiState.update { state ->
+                    state.copy(
+                        hardwareDecodingEnabled = updated.hardwareDecoding,
+                        subtitleSizePreset = updated.subtitleSize,
+                        subtitleColorPreset = updated.subtitleColor,
+                        subtitleBgPreset = updated.subtitleBackground,
+                        autoLoadSrt = updated.autoLoadSrt,
+                        defaultAudioLanguage = updated.defaultAudioLanguage,
+                        volumeBoostLimitPercent = updated.volumeBoostLimitPercent,
+                        volumeBoostPercent = newVol,
+                        backgroundPlayEnabled = updated.backgroundPlayEnabled,
+                        popupSizePreset = updated.popupSize,
+                        screenshotFolder = updated.screenshotFolder
+                    )
+                }
+            }
         }
 
         serviceScope.launch(Dispatchers.IO) {
-            val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
+            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
             fallbackLogoBitmap = BitmapFactory.decodeResource(resources, R.drawable.logo, opts)
         }
         consumePendingPlayIfAny(this)
     }
 
-    private fun initVlc(subSize: SubtitleSizePreset) {
+    private fun initVlc(
+        subSize: SubtitleSizePreset,
+        subColor: SubtitleColorPreset = _uiState.value.subtitleColorPreset,
+        subBg: SubtitleBgPreset = _uiState.value.subtitleBgPreset,
+        audioLang: String = _uiState.value.defaultAudioLanguage
+    ) {
         LibVLC.loadLibraries()
         restoreStandardFileDescriptors()
         val options = arrayListOf(
@@ -195,8 +233,13 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
             "--file-caching=500",
             "--live-caching=1500",
             "--audio-time-stretch",
-            "--freetype-rel-fontsize=${subSize.relFontSize}"
+            "--freetype-rel-fontsize=${subSize.relFontSize}",
+            "--freetype-color=${subColor.vlcColorInt}",
+            "--freetype-background-opacity=${subBg.vlcOpacity}"
         )
+        if (audioLang.isNotBlank()) {
+            options.add("--audio-language=${audioLang.trim()}")
+        }
         libVLC = LibVLC(this, options)
         restoreStandardFileDescriptors()
         mediaPlayer = MediaPlayer(libVLC).apply {
@@ -327,7 +370,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
         savedSubtitleDelayUs: Long = 0L,
         savedSpeed: Float = 1.0f,
         shuffle: Boolean? = null,
-        repeat: RepeatMode? = null
+        repeat: RepeatMode? = null,
+        audioOnly: Boolean = false
     ) {
         if (items.isEmpty() || startIndex !in items.indices) return
         val item = items[startIndex]
@@ -348,7 +392,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                 hasActiveSession = true,
                 currentPositionMs = startPositionMs,
                 durationMs = item.durationMs,
-                audioOnlyMode = false,
+                audioOnlyMode = audioOnly || item.isAudio,
                 shuffleEnabled = shuffle ?: state.shuffleEnabled,
                 repeatMode = repeat ?: state.repeatMode
             )
@@ -363,6 +407,16 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
             useHardware = _uiState.value.hardwareDecodingEnabled,
             isRetry = false
         )
+        if (audioOnly && !item.isAudio) {
+            serviceScope.launch {
+                delay(150L)
+                runCatching {
+                    val activeTrack = mediaPlayer.videoTrack
+                    if (activeTrack >= 0) savedVideoTrackId = activeTrack
+                    mediaPlayer.videoTrack = -1
+                }
+            }
+        }
     }
 
     private fun loadAndPlayItem(
@@ -399,7 +453,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
         media.release()
 
         mediaPlayer.rate = speed.coerceIn(0.25f, 4.0f)
-        mediaPlayer.volume = _uiState.value.volumeBoostPercent.coerceIn(0, 200)
+        mediaPlayer.volume = _uiState.value.volumeBoostPercent.coerceIn(0, _uiState.value.volumeBoostLimitPercent)
         applyEqualizerFromState()
 
         if (requestAudioFocus()) {
@@ -451,7 +505,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
             updateMediaSessionMetadata(item)
             updateNotification()
         }
-        if (explicitSubtitleUri == null && !item.isAudio && !item.isNetworkStream) {
+        if (_uiState.value.autoLoadSrt && explicitSubtitleUri == null && !item.isAudio && !item.isNetworkStream) {
             serviceScope.launch {
                 val matched = app.mediaLibraryRepository.findMatchingSubtitleUri(item)
                 if (matched != null && _uiState.value.currentItem?.uriString == item.uriString) {
@@ -548,9 +602,9 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
         }
     }
 
-    // Equalizer & Volume Boost (0..200%)
+    // Equalizer & Volume Boost (0..limit%)
     fun setVolumeBoostPercent(percent: Int) {
-        val clamped = percent.coerceIn(0, 200)
+        val clamped = percent.coerceIn(0, _uiState.value.volumeBoostLimitPercent)
         mediaPlayer.volume = clamped
         _uiState.update { it.copy(volumeBoostPercent = clamped) }
         serviceScope.launch {
@@ -712,7 +766,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
         }
     }
 
-    // Screenshot (TextureView -> Pictures/vidPlay)
+    // Screenshot (TextureView -> configured screenshot folder)
     fun captureScreenshot(onResult: (Boolean, String) -> Unit) {
         val layout = attachedLayout
         val textureView = layout?.let { findTextureView(it) }
@@ -721,12 +775,13 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
             onResult(false, "No active video frame available to capture.")
             return
         }
+        val targetFolder = _uiState.value.screenshotFolder.trim().trim('/').ifBlank { "Pictures/vidPlay" }
         serviceScope.launch {
             val savedPath = withContext(Dispatchers.IO) {
-                saveScreenshotBitmap(bitmap)
+                saveScreenshotBitmap(bitmap, targetFolder)
             }
             if (savedPath != null) {
-                onResult(true, "Saved to Pictures/vidPlay")
+                onResult(true, "Saved to $targetFolder")
             } else {
                 onResult(false, "Failed to save screenshot.")
             }
@@ -744,7 +799,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
         return null
     }
 
-    private fun saveScreenshotBitmap(bitmap: Bitmap): String? {
+    private fun saveScreenshotBitmap(bitmap: Bitmap, targetFolder: String): String? {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val fileName = "vidPlay_$stamp.png"
         return runCatching {
@@ -752,7 +807,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/vidPlay")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, targetFolder)
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
                 val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -766,8 +821,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                 uri.toString()
             } else {
                 @Suppress("DEPRECATION")
-                val picsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
-                val outDir = File(picsDir, "vidPlay").apply { mkdirs() }
+                val root = Environment.getExternalStorageDirectory()
+                val outDir = File(root, targetFolder).apply { mkdirs() }
                 val outFile = File(outDir, fileName)
                 FileOutputStream(outFile).use { out ->
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -1000,7 +1055,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                     pendingSubtitleDelayUs = 0L
                     mediaPlayer.spuDelay = d
                 }
-                mediaPlayer.volume = _uiState.value.volumeBoostPercent.coerceIn(0, 200)
+                mediaPlayer.volume = _uiState.value.volumeBoostPercent.coerceIn(0, _uiState.value.volumeBoostLimitPercent)
                 applyEqualizerFromState()
                 _uiState.update {
                     it.copy(
@@ -1309,7 +1364,7 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
     override fun onAudioFocusChange(focusChange: Int) {
         when (focusChange) {
             AudioManager.AUDIOFOCUS_GAIN -> {
-                mediaPlayer.volume = _uiState.value.volumeBoostPercent.coerceIn(0, 200)
+                mediaPlayer.volume = _uiState.value.volumeBoostPercent.coerceIn(0, _uiState.value.volumeBoostLimitPercent)
                 if (pausedByFocusLoss) {
                     pausedByFocusLoss = false
                     resume()
@@ -1559,7 +1614,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
             savedSubtitleDelayUs: Long = 0L,
             savedSpeed: Float = 1.0f,
             shuffle: Boolean? = null,
-            repeat: RepeatMode? = null
+            repeat: RepeatMode? = null,
+            audioOnly: Boolean = false
         ) {
             val svc = activeService
             if (svc != null) {
@@ -1575,7 +1631,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                     savedSubtitleDelayUs = savedSubtitleDelayUs,
                     savedSpeed = savedSpeed,
                     shuffle = shuffle,
-                    repeat = repeat
+                    repeat = repeat,
+                    audioOnly = audioOnly
                 )
             } else {
                 pendingPlayRequest = PendingPlayRequest(
@@ -1586,7 +1643,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                     savedSubtitleDelayUs = savedSubtitleDelayUs,
                     savedSpeed = savedSpeed,
                     shuffle = shuffle,
-                    repeat = repeat
+                    repeat = repeat,
+                    audioOnly = audioOnly
                 )
                 ContextCompat.startForegroundService(
                     context,
@@ -1603,7 +1661,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
             val savedSubtitleDelayUs: Long,
             val savedSpeed: Float,
             val shuffle: Boolean?,
-            val repeat: RepeatMode?
+            val repeat: RepeatMode?,
+            val audioOnly: Boolean
         )
 
         @Volatile
@@ -1620,7 +1679,8 @@ class PlaybackService : Service(), AudioManager.OnAudioFocusChangeListener {
                 savedSubtitleDelayUs = req.savedSubtitleDelayUs,
                 savedSpeed = req.savedSpeed,
                 shuffle = req.shuffle,
-                repeat = req.repeat
+                repeat = req.repeat,
+                audioOnly = req.audioOnly
             )
         }
     }

@@ -20,11 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -61,8 +57,7 @@ import com.python.vidplay.data.local.PlaylistWithCount
 import com.python.vidplay.data.model.MediaItem
 import com.python.vidplay.media.Mp3ExportUiState
 import com.python.vidplay.media.TrimUiState
-import com.python.vidplay.ui.theme.CyanElectric
-import com.python.vidplay.ui.theme.ObsidianSurfaceVariant
+import com.python.vidplay.ui.theme.AppIcons
 import com.python.vidplay.util.FormatUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -180,6 +175,24 @@ fun AddToPlaylistSheet(
     onCreatePlaylistWithItem: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    AddToPlaylistSheet(
+        subtitleText = item.title,
+        playlists = playlists,
+        onSelectPlaylist = onSelectPlaylist,
+        onCreatePlaylistWithItem = onCreatePlaylistWithItem,
+        onDismiss = onDismiss
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddToPlaylistSheet(
+    subtitleText: String,
+    playlists: List<PlaylistWithCount>,
+    onSelectPlaylist: (Long, String) -> Unit,
+    onCreatePlaylistWithItem: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
     var showNewInput by remember { mutableStateOf(playlists.isEmpty()) }
     var newName by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -201,11 +214,11 @@ fun AddToPlaylistSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = CyanElectric)
+                Icon(AppIcons.PlaylistAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Add to Playlist", style = MaterialTheme.typography.titleLarge)
             }
             Text(
-                text = item.title,
+                text = subtitleText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -222,7 +235,7 @@ fun AddToPlaylistSheet(
                     items(playlists, key = { it.id }) { row ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = ObsidianSurfaceVariant,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -347,7 +360,7 @@ fun VideoTrimSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.ContentCut, contentDescription = null, tint = CyanElectric)
+                Icon(AppIcons.ContentCut, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Trim Video", style = MaterialTheme.typography.titleLarge)
             }
 
@@ -387,9 +400,9 @@ fun VideoTrimSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Start: ${FormatUtils.formatDuration(startMs)}", style = MaterialTheme.typography.labelLarge, color = CyanElectric)
+                        Text("Start: ${FormatUtils.formatDuration(startMs)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Text("Clip: ${FormatUtils.formatDuration((endMs - startMs).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelMedium)
-                        Text("End: ${FormatUtils.formatDuration(endMs)}", style = MaterialTheme.typography.labelLarge, color = CyanElectric)
+                        Text("End: ${FormatUtils.formatDuration(endMs)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
 
                     RangeSlider(
@@ -401,8 +414,8 @@ fun VideoTrimSheet(
                             endMs = newEnd
                         },
                         colors = SliderDefaults.colors(
-                            thumbColor = CyanElectric,
-                            activeTrackColor = CyanElectric
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
                         )
                     )
 
@@ -441,10 +454,10 @@ fun VideoTrimSheet(
                 }
 
                 is TrimUiState.Running -> {
-                    Text("Trimming… ${trimState.progressPercent}%", style = MaterialTheme.typography.titleMedium, color = CyanElectric)
+                    Text("Trimming… ${trimState.progressPercent}%", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     LinearProgressIndicator(
                         progress = { trimState.progressPercent / 100f },
-                        color = CyanElectric,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -460,7 +473,7 @@ fun VideoTrimSheet(
                 is TrimUiState.Completed -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = ObsidianSurfaceVariant,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -468,9 +481,9 @@ fun VideoTrimSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = CyanElectric)
+                            Icon(AppIcons.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Saved to Movies/vidPlay", style = MaterialTheme.typography.titleSmall)
+                                Text("Trimmed video saved", style = MaterialTheme.typography.titleSmall)
                                 Text(trimState.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -534,7 +547,7 @@ fun ConvertToMp3Sheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.AudioFile, contentDescription = null, tint = CyanElectric)
+                Icon(AppIcons.AudioFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Convert Video to MP3", style = MaterialTheme.typography.titleLarge)
             }
 
@@ -597,11 +610,11 @@ fun ConvertToMp3Sheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(exportState.stage, style = MaterialTheme.typography.bodyMedium)
-                        Text("${exportState.progressPercent}%", style = MaterialTheme.typography.labelLarge, color = CyanElectric)
+                        Text("${exportState.progressPercent}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                     LinearProgressIndicator(
                         progress = { exportState.progressPercent / 100f },
-                        color = CyanElectric,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -619,7 +632,7 @@ fun ConvertToMp3Sheet(
                 is Mp3ExportUiState.Completed -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = ObsidianSurfaceVariant,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -627,9 +640,9 @@ fun ConvertToMp3Sheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = CyanElectric)
+                            Icon(AppIcons.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Saved to Music/vidPlay", style = MaterialTheme.typography.titleSmall)
+                                Text("MP3 saved", style = MaterialTheme.typography.titleSmall)
                                 Text(exportState.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

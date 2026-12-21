@@ -19,10 +19,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Public
+import com.python.vidplay.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -81,7 +79,7 @@ fun StreamUrlSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Public,
+                    imageVector = AppIcons.Public,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -190,7 +188,7 @@ fun StreamUrlSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.History,
+                            imageVector = AppIcons.History,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
@@ -203,7 +201,7 @@ fun StreamUrlSheet(
                     }
                     TextButton(onClick = onClearHistory) {
                         Icon(
-                            Icons.Rounded.DeleteSweep,
+                            AppIcons.DeleteSweep,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )

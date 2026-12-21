@@ -2,8 +2,11 @@ package com.python.vidplay.player
 
 import com.python.vidplay.data.model.AspectRatioMode
 import com.python.vidplay.data.model.MediaItem
+import com.python.vidplay.data.model.PopupSizePreset
 import com.python.vidplay.data.model.RepeatMode
 import com.python.vidplay.data.model.SleepTimerMode
+import com.python.vidplay.data.model.SubtitleBgPreset
+import com.python.vidplay.data.model.SubtitleColorPreset
 import com.python.vidplay.data.model.SubtitleSizePreset
 import com.python.vidplay.data.model.TrackOption
 
@@ -35,19 +38,26 @@ data class PlaybackUiState(
     val externalSubtitleUri: String? = null,
     val subtitleDelayUs: Long = 0L,
     val subtitleSizePreset: SubtitleSizePreset = SubtitleSizePreset.NORMAL,
+    val subtitleColorPreset: SubtitleColorPreset = SubtitleColorPreset.WHITE,
+    val subtitleBgPreset: SubtitleBgPreset = SubtitleBgPreset.NONE,
+    val autoLoadSrt: Boolean = true,
+    val defaultAudioLanguage: String = "",
     val errorMessage: String? = null,
     val hasActiveSession: Boolean = false,
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
-    // New features
     val equalizer: EqualizerState = EqualizerState(),
     val volumeBoostPercent: Int = 100,
+    val volumeBoostLimitPercent: Int = 200,
     val sleepTimerMode: SleepTimerMode = SleepTimerMode.OFF,
     val sleepTimerRemainingMs: Long = 0L,
     val shuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val audioOnlyMode: Boolean = false,
-    val isPopupMode: Boolean = false
+    val backgroundPlayEnabled: Boolean = true,
+    val isPopupMode: Boolean = false,
+    val popupSizePreset: PopupSizePreset = PopupSizePreset.MEDIUM,
+    val screenshotFolder: String = "Pictures/vidPlay"
 ) {
     val hasNext: Boolean
         get() = playlist.size > 1 && (shuffleEnabled || repeatMode == RepeatMode.ALL || currentIndex in 0 until (playlist.size - 1))

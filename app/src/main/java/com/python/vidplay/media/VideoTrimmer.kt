@@ -17,11 +17,13 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.python.vidplay.VidPlayApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -95,12 +97,16 @@ class VideoTrimmer(private val context: Context) {
                     stopProgressPolling()
                     activeTransformer = null
                     ioScope.launch {
-                        val savedUri = publishTrimmedVideoToMovies(tempFile, outFileName)
+                        val targetFolder = runCatching {
+                            (context.applicationContext as VidPlayApplication).preferencesRepository
+                                .preferencesFlow.first().trimmedFolder
+                        }.getOrDefault("${Environment.DIRECTORY_MOVIES}/vidPlay")
+                        val savedUri = publishTrimmedVideoToMovies(tempFile, outFileName, targetFolder)
                         tempFile.delete()
                         if (savedUri != null) {
                             _state.value = TrimUiState.Completed(savedUri, outFileName)
                         } else {
-                            _state.value = TrimUiState.Error("Unable to save trimmed video to Movies/vidPlay.")
+                            _state.value = TrimUiState.Error("Unable to save trimmed video to $targetFolder.")
                         }
                     }
                 }
@@ -177,15 +183,20 @@ class VideoTrimmer(private val context: Context) {
         progressRunnable = null
     }
 
-    private suspend fun publishTrimmedVideoToMovies(tempFile: File, fileName: String): String? =
+    private suspend fun publishTrimmedVideoToMovies(
+        tempFile: File,
+        fileName: String,
+        targetFolder: String
+    ): String? =
         withContext(Dispatchers.IO) {
             if (!tempFile.exists() || tempFile.length() == 0L) return@withContext null
+            val safeFolder = targetFolder.trim().trim('/').ifBlank { "${Environment.DIRECTORY_MOVIES}/vidPlay" }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {
                         put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
                         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/vidPlay")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, safeFolder)
                         put(MediaStore.Video.Media.IS_PENDING, 1)
                     }
                     val uri = context.contentResolver.insert(
@@ -201,8 +212,8 @@ class VideoTrimmer(private val context: Context) {
                     uri.toString()
                 } else {
                     @Suppress("DEPRECATION")
-                    val moviesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
-                    val outDir = File(moviesDir, "vidPlay").apply { mkdirs() }
+                    val root = Environment.getExternalStorageDirectory()
+                    val outDir = File(root, safeFolder).apply { mkdirs() }
                     val outFile = File(outDir, fileName)
                     FileInputStream(tempFile).use { input ->
                         FileOutputStream(outFile).use { out -> input.copyTo(out) }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Deep charcoal TV banner background matching the dark Movies UI -->
+    <path
+        android:fillColor="#FF171717"
+        android:pathData="M0,0h320v180h-320z" />
+    <!-- Subtle top accent bar -->
+    <path
+        android:fillColor="#FF2B2B2B"
+        android:pathData="M0,0h320v8h-320z" />
+    <!-- Rounded play emblem centered left -->
+    <path
+        android:fillColor="#FF22D3EE"
+        android:pathData="M96,46 h52 a18,18 0 0 1 18,18 v52 a18,18 0 0 1 -18,18 h-52 a18,18 0 0 1 -18,-18 v-52 a18,18 0 0 1 18,-18 z" />
+    <!-- Play triangle -->
+    <path
+        android:fillColor="#FF171717"
+        android:pathData="M112,70 L144,90 L112,110 Z" />
+    <!-- Minimalist bar stripes evoking movie rows on the right -->
+    <path
+        android:fillColor="#FFF5F5F5"
+        android:pathData="M188,72h68a4,4 0 0 1 0,8h-68a4,4 0 0 1 0,-8z" />
+    <path
+        android:fillColor="#FFB3B3B3"
+        android:pathData="M188,92h48a4,4 0 0 1 0,8h-48a4,4 0 0 1 0,-8z" />
+    <path
+        android:fillColor="#FF525252"
+        android:pathData="M188,112h58a3,3 0 0 1 0,6h-58a3,3 0 0 1 0,-6z" />
+</vector>

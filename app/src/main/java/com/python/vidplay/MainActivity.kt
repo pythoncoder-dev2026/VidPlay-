@@ -21,6 +21,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -41,11 +42,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.python.vidplay.data.model.ThemeMode
 import com.python.vidplay.player.PiPHelper
 import com.python.vidplay.player.PlaybackService
 import com.python.vidplay.ui.library.LibraryScreen
 import com.python.vidplay.ui.library.LibraryViewModel
 import com.python.vidplay.ui.player.PlayerScreen
+import com.python.vidplay.ui.settings.SettingsScreen
 import com.python.vidplay.ui.theme.VidPlayTheme
 import com.python.vidplay.ui.vault.PrivateVaultScreen
 import kotlinx.coroutines.launch
@@ -59,6 +62,9 @@ data object PlayerRoute
 
 @Serializable
 data object PrivateVaultRoute
+
+@Serializable
+data object SettingsRoute
 
 class MainActivity : ComponentActivity() {
 
@@ -94,10 +100,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
+        enableEdgeToEdge()
 
         syncPermissionState()
         if (!hasMediaReadPermission()) {
@@ -107,19 +110,42 @@ class MainActivity : ComponentActivity() {
         handleIncomingIntent(intent)
 
         setContent {
-            VidPlayTheme {
+            val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+            val prefs = libraryState.preferences
+            val isDark = when (prefs.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+
+            LaunchedEffect(isDark) {
+                val barStyle = if (isDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                    )
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+
+            VidPlayTheme(
+                themeMode = prefs.themeMode,
+                useAdaptiveColor = prefs.useAdaptiveColor
+            ) {
                 val navController = rememberNavController()
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = backStackEntry?.destination?.route
 
-                val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
                 val trimState by libraryViewModel.videoTrimmer.state.collectAsStateWithLifecycle()
                 val mp3State by libraryViewModel.audioConverter.state.collectAsStateWithLifecycle()
                 val playbackState by PlaybackService.uiState.collectAsStateWithLifecycle()
                 val coroutineScope = rememberCoroutineScope()
 
-                val supportsPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                val deviceSupportsPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                     packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                val pipAllowed = deviceSupportsPip && prefs.pipEnabled
 
                 LaunchedEffect(currentRoute) {
                     isOnPlayerDestination = currentRoute?.contains("PlayerRoute") == true
@@ -167,7 +193,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val requestEnterPopupPlayer: () -> Unit = {
-                    if (Settings.canDrawOverlays(this@MainActivity)) {
+                    if (!prefs.popupPlayerEnabled) {
+                        libraryViewModel.showStatusMessage("Floating popup player is turned off in Settings")
+                    } else if (Settings.canDrawOverlays(this@MainActivity)) {
                         val activeSvc = boundService ?: PlaybackService.activeService
                         if (activeSvc?.enterPopupPlayer() == true) {
                             if (currentRoute?.contains("PlayerRoute") == true) {
@@ -179,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Keep PiP parameters updated on Android 12+ (disabled in popup or audio-only mode)
+                // Keep PiP parameters updated on Android 12+ (disabled in popup, audio-only, or when turned off in Settings)
                 LaunchedEffect(
                     isOnPlayerDestination,
                     playbackState.isPlaying,
@@ -187,10 +215,12 @@ class MainActivity : ComponentActivity() {
                     playbackState.audioOnlyMode,
                     playbackState.isPopupMode,
                     playbackState.videoWidth,
-                    playbackState.videoHeight
+                    playbackState.videoHeight,
+                    pipAllowed
                 ) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && supportsPip) {
-                        val shouldAutoEnter = isOnPlayerDestination &&
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && deviceSupportsPip) {
+                        val shouldAutoEnter = pipAllowed &&
+                            isOnPlayerDestination &&
                             playbackState.isPlaying &&
                             playbackState.currentItem?.isAudio == false &&
                             !playbackState.audioOnlyMode &&
@@ -274,6 +304,8 @@ class MainActivity : ComponentActivity() {
                             onCloseFolder = libraryViewModel::closeFolder,
                             onOpenPlaylist = libraryViewModel::openPlaylist,
                             onClosePlaylist = libraryViewModel::closePlaylist,
+                            onOpenFavorites = libraryViewModel::openFavoritesShortcut,
+                            onCloseFavorites = libraryViewModel::closeFavorites,
                             onCreatePlaylist = libraryViewModel::createPlaylist,
                             onRenamePlaylist = libraryViewModel::renamePlaylist,
                             onDeletePlaylist = libraryViewModel::deletePlaylist,
@@ -301,9 +333,17 @@ class MainActivity : ComponentActivity() {
                                     launchSingleTop = true
                                 }
                             },
+                            onOpenSettings = {
+                                navController.navigate(SettingsRoute) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onRequestPermission = ::requestRequiredPermissions,
                             onOpenAppSettings = ::openAppSettings,
                             onPlayItem = { items, idx -> libraryViewModel.requestPlay(items, idx) },
+                            onPlayAudioOnly = { items, idx ->
+                                libraryViewModel.requestPlay(items, idx, audioOnly = true)
+                            },
                             onPlayItemsImmediate = libraryViewModel::playItemsImmediately,
                             onPlayOutputUri = libraryViewModel::playOutputUri,
                             onResolveResume = libraryViewModel::resolveResumeChoice,
@@ -315,6 +355,8 @@ class MainActivity : ComponentActivity() {
                             onDeleteMedia = libraryViewModel::deleteMedia,
                             onMoveToVault = libraryViewModel::moveToPrivateVault,
                             onBuildShareIntent = libraryViewModel::buildShareIntent,
+                            onBuildBatchShareIntent = libraryViewModel::buildBatchShareIntent,
+                            onInspectMediaInfo = libraryViewModel::inspectMediaInfo,
                             onStartTrim = { item, s, e ->
                                 libraryViewModel.videoTrimmer.startTrim(item.uri, item.title, s, e)
                             },
@@ -325,6 +367,70 @@ class MainActivity : ComponentActivity() {
                             },
                             onCancelMp3Convert = libraryViewModel.audioConverter::cancel,
                             onResetMp3Convert = libraryViewModel.audioConverter::reset,
+                            onSetVolumeBoost = { pct -> libraryViewModel.setVolumeBoostPercent(pct) },
+                            onToggleEqualizer = { en ->
+                                val svc = boundService ?: PlaybackService.activeService
+                                if (svc != null) {
+                                    svc.setEqualizerEnabled(en)
+                                } else {
+                                    libraryViewModel.setEqualizerConfig(
+                                        en,
+                                        prefs.eqPresetIndex,
+                                        prefs.eqPreAmp,
+                                        prefs.eqBands
+                                    )
+                                }
+                            },
+                            onSelectEqPreset = { idx ->
+                                val svc = boundService ?: PlaybackService.activeService
+                                if (svc != null) {
+                                    svc.selectEqualizerPreset(idx)
+                                } else {
+                                    libraryViewModel.setEqualizerConfig(
+                                        true,
+                                        idx,
+                                        prefs.eqPreAmp,
+                                        prefs.eqBands
+                                    )
+                                }
+                            },
+                            onChangeEqPreAmp = { db ->
+                                val svc = boundService ?: PlaybackService.activeService
+                                if (svc != null) {
+                                    svc.setEqualizerPreAmp(db)
+                                } else {
+                                    libraryViewModel.setEqualizerConfig(
+                                        prefs.eqEnabled,
+                                        prefs.eqPresetIndex,
+                                        db,
+                                        prefs.eqBands
+                                    )
+                                }
+                            },
+                            onChangeEqBand = { idx, db ->
+                                val svc = boundService ?: PlaybackService.activeService
+                                if (svc != null) {
+                                    svc.setEqualizerBand(idx, db)
+                                } else {
+                                    val updated = prefs.eqBands.toMutableList()
+                                    while (updated.size <= idx) updated.add(0f)
+                                    updated[idx] = db
+                                    libraryViewModel.setEqualizerConfig(
+                                        prefs.eqEnabled,
+                                        -1,
+                                        prefs.eqPreAmp,
+                                        updated
+                                    )
+                                }
+                            },
+                            onSetSleepTimer = { mode, mins ->
+                                val svc = boundService ?: PlaybackService.activeService
+                                if (svc != null) {
+                                    svc.setSleepTimer(mode, mins)
+                                } else {
+                                    libraryViewModel.showStatusMessage("Start playback to use the sleep timer")
+                                }
+                            },
                             onClearStatusMessage = libraryViewModel::clearStatusMessage,
                             onOpenActivePlayer = {
                                 navController.navigate(PlayerRoute) {
@@ -340,10 +446,19 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    composable<SettingsRoute> {
+                        SettingsScreen(
+                            uiState = libraryState,
+                            viewModel = libraryViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
                     composable<PrivateVaultRoute> {
                         PrivateVaultScreen(
                             hasPinSet = libraryState.privatePinHash != null,
                             isUnlocked = libraryState.isVaultUnlocked,
+                            flagSecureEnabled = prefs.flagSecurePrivate,
                             privateFiles = libraryState.privateFiles,
                             onBack = {
                                 libraryViewModel.lockVault()
@@ -368,18 +483,33 @@ class MainActivity : ComponentActivity() {
                             playbackState = playbackState,
                             serviceInstance = activeSvc,
                             isInPictureInPicture = isInPipMode,
-                            supportsPip = supportsPip,
+                            supportsPip = pipAllowed,
                             nightModeEnabled = libraryState.nightModeEnabled,
                             nightModeWarmth = libraryState.nightModeWarmth,
                             favoriteKeys = libraryState.favoriteKeys,
                             playlists = libraryState.playlists,
+                            swipeGesturesEnabled = prefs.swipeGesturesEnabled,
+                            swipeSensitivity = prefs.swipeSensitivity,
+                            doubleTapSkipSeconds = prefs.doubleTapSkipSeconds,
+                            keepScreenOnEnabled = prefs.keepScreenOn,
+                            orientationMode = prefs.orientationMode,
+                            popupPlayerEnabled = prefs.popupPlayerEnabled,
+                            volumeBoostLimitPercent = prefs.volumeBoostLimitPercent,
+                            flagSecurePrivateEnabled = prefs.flagSecurePrivate,
                             onSetNightMode = libraryViewModel::setNightMode,
                             onToggleFavorite = libraryViewModel::toggleFavorite,
-                            onAddToPlaylist = libraryViewModel::addToPlaylist,
-                            onCreatePlaylistWithItem = { pname, item ->
-                                libraryViewModel.createPlaylist(pname, item)
+                            onAddToPlaylist = { pid, pname, item ->
+                                libraryViewModel.addToPlaylist(pid, pname, listOf(item))
                             },
-                            onNavigateBack = { navController.popBackStack() },
+                            onCreatePlaylistWithItem = { pname, item ->
+                                libraryViewModel.createPlaylist(pname, listOf(item))
+                            },
+                            onNavigateBack = {
+                                if (!prefs.backgroundPlayEnabled) {
+                                    activeSvc?.pause()
+                                }
+                                navController.popBackStack()
+                            },
                             onEnterBackgroundPlay = { navController.popBackStack() },
                             onEnterPip = { enterPipIfSupported() },
                             onEnterPopupPlayer = requestEnterPopupPlayer,
@@ -396,7 +526,7 @@ class MainActivity : ComponentActivity() {
                         title = { Text(stringResource(R.string.overlay_permission_title)) },
                         text = { Text(stringResource(R.string.overlay_permission_rationale)) },
                         dismissButton = {
-                            if (supportsPip && playbackState.currentItem?.isAudio == false) {
+                            if (pipAllowed && playbackState.currentItem?.isAudio == false) {
                                 OutlinedButton(
                                     onClick = {
                                         showOverlayRationaleDialog = false
@@ -441,7 +571,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         confirmButton = {
-                            if (supportsPip && playbackState.currentItem?.isAudio == false) {
+                            if (pipAllowed && playbackState.currentItem?.isAudio == false) {
                                 Button(
                                     onClick = {
                                         showOverlayDeniedDialog = false
@@ -495,7 +625,9 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S) {
             val state = PlaybackService.uiState.value
-            if (isOnPlayerDestination &&
+            val pipEnabled = libraryViewModel.uiState.value.preferences.pipEnabled
+            if (pipEnabled &&
+                isOnPlayerDestination &&
                 state.isPlaying &&
                 state.currentItem?.isAudio == false &&
                 !state.audioOnlyMode &&

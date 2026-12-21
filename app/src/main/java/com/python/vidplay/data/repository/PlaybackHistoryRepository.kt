@@ -22,6 +22,10 @@ class PlaybackHistoryRepository(private val dao: VidPlayDao) {
         dao.deleteProgress(mediaKey)
     }
 
+    suspend fun clearAllProgress() {
+        dao.deleteAllProgress()
+    }
+
     suspend fun recordStream(url: String, title: String) {
         dao.upsertStreamHistory(
             StreamHistoryEntity(

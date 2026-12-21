@@ -29,6 +29,7 @@ import de.sciss.jump3r.mp3.Version
 import de.sciss.jump3r.mpg.Common
 import de.sciss.jump3r.mpg.Interface
 import de.sciss.jump3r.mpg.MPGLib
+import com.python.vidplay.VidPlayApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -90,14 +92,18 @@ class AudioExtractorConverter(private val context: Context) {
                 }
 
                 ensureActive()
-                _state.value = Mp3ExportUiState.Running(99, "Saving to Music/vidPlay…")
-                val savedUri = publishMp3ToMusic(tempMp3, outFileName)
+                val targetFolder = runCatching {
+                    (context.applicationContext as VidPlayApplication).preferencesRepository
+                        .preferencesFlow.first().mp3Folder
+                }.getOrDefault("${Environment.DIRECTORY_MUSIC}/vidPlay")
+                _state.value = Mp3ExportUiState.Running(99, "Saving to $targetFolder…")
+                val savedUri = publishMp3ToMusic(tempMp3, outFileName, targetFolder)
                 tempMp3.delete()
 
                 if (savedUri != null) {
                     _state.value = Mp3ExportUiState.Completed(savedUri, outFileName)
                 } else {
-                    _state.value = Mp3ExportUiState.Error("Failed to save MP3 to Music/vidPlay.")
+                    _state.value = Mp3ExportUiState.Error("Failed to save MP3 to $targetFolder.")
                 }
             } catch (_: CancellationException) {
                 tempMp3.delete()
@@ -343,15 +349,20 @@ class AudioExtractorConverter(private val context: Context) {
         return PcmSplit(left, right, outIdx)
     }
 
-    private suspend fun publishMp3ToMusic(tempMp3: File, fileName: String): String? =
+    private suspend fun publishMp3ToMusic(
+        tempMp3: File,
+        fileName: String,
+        targetFolder: String
+    ): String? =
         withContext(Dispatchers.IO) {
             if (!tempMp3.exists() || tempMp3.length() == 0L) return@withContext null
+            val safeFolder = targetFolder.trim().trim('/').ifBlank { "${Environment.DIRECTORY_MUSIC}/vidPlay" }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {
                         put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
                         put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
-                        put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/vidPlay")
+                        put(MediaStore.Audio.Media.RELATIVE_PATH, safeFolder)
                         put(MediaStore.Audio.Media.IS_MUSIC, 1)
                         put(MediaStore.Audio.Media.IS_PENDING, 1)
                     }
@@ -368,8 +379,8 @@ class AudioExtractorConverter(private val context: Context) {
                     uri.toString()
                 } else {
                     @Suppress("DEPRECATION")
-                    val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-                    val outDir = File(musicDir, "vidPlay").apply { mkdirs() }
+                    val root = Environment.getExternalStorageDirectory()
+                    val outDir = File(root, safeFolder).apply { mkdirs() }
                     val outFile = File(outDir, fileName)
                     FileInputStream(tempMp3).use { input ->
                         FileOutputStream(outFile).use { out -> input.copyTo(out) }

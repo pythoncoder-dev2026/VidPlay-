@@ -30,6 +30,9 @@ interface VidPlayDao {
     @Query("DELETE FROM playback_progress WHERE mediaKey = :mediaKey")
     suspend fun deleteProgress(mediaKey: String)
 
+    @Query("DELETE FROM playback_progress")
+    suspend fun deleteAllProgress()
+
     @Query("UPDATE playback_progress SET title = :newTitle WHERE mediaKey = :mediaKey")
     suspend fun updateProgressTitle(mediaKey: String, newTitle: String)
 

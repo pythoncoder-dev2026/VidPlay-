@@ -25,15 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FolderOff
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -68,16 +64,15 @@ import com.python.vidplay.R
 import com.python.vidplay.data.local.PrivateFileEntity
 import com.python.vidplay.data.model.MediaItem
 import com.python.vidplay.ui.library.MediaThumbnail
-import com.python.vidplay.ui.theme.CyanElectric
-import com.python.vidplay.ui.theme.ObsidianBg
-import com.python.vidplay.ui.theme.ObsidianSurface
-import com.python.vidplay.ui.theme.ObsidianSurfaceVariant
+import com.python.vidplay.ui.theme.AppIcons
+import com.python.vidplay.ui.theme.tvFocusHighlight
 import com.python.vidplay.util.FormatUtils
 
 @Composable
 fun PrivateVaultScreen(
     hasPinSet: Boolean,
     isUnlocked: Boolean,
+    flagSecureEnabled: Boolean,
     privateFiles: List<PrivateFileEntity>,
     onBack: () -> Unit,
     onUnlockWithPin: (String) -> Boolean,
@@ -92,11 +87,15 @@ fun PrivateVaultScreen(
     val context = LocalContext.current
     val activity = context as? Activity
 
-    // Enforce FLAG_SECURE while the Private Folder screen is visible
-    DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    // Enforce FLAG_SECURE while the Private Folder screen is visible when enabled in settings
+    DisposableEffect(activity, flagSecureEnabled) {
+        if (flagSecureEnabled) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         onDispose {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (flagSecureEnabled) {
+                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
         }
     }
 
@@ -105,9 +104,9 @@ fun PrivateVaultScreen(
     var deleteTarget by remember { mutableStateOf<PrivateFileEntity?>(null) }
 
     Scaffold(
-        containerColor = ObsidianBg,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Surface(color = ObsidianSurface) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -122,9 +121,9 @@ fun PrivateVaultScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                     Icon(
-                        imageVector = Icons.Rounded.Shield,
+                        imageVector = AppIcons.Shield,
                         contentDescription = null,
-                        tint = CyanElectric,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -138,13 +137,13 @@ fun PrivateVaultScreen(
                             onClick = { showChangePinDialog = true },
                             modifier = Modifier.testTag("vault_change_pin_button")
                         ) {
-                            Icon(Icons.Rounded.Key, contentDescription = "Change PIN")
+                            Icon(AppIcons.Key, contentDescription = "Change PIN")
                         }
                         IconButton(
                             onClick = onLockVault,
                             modifier = Modifier.testTag("vault_lock_button")
                         ) {
-                            Icon(Icons.Rounded.Lock, contentDescription = "Lock Private Folder", tint = CyanElectric)
+                            Icon(Icons.Rounded.Lock, contentDescription = "Lock Private Folder", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -203,14 +202,14 @@ fun PrivateVaultScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = ObsidianSurfaceVariant,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.size(68.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.FolderOff,
+                                    imageVector = AppIcons.FolderOff,
                                     contentDescription = null,
-                                    tint = CyanElectric,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -241,6 +240,7 @@ fun PrivateVaultScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
+                                .tvFocusHighlight(shape = RoundedCornerShape(16.dp))
                                 .clickable { onPlayPrivateItems(mediaItems, idx) }
                                 .testTag("vault_item_${entry.id}")
                         ) {
@@ -286,7 +286,7 @@ fun PrivateVaultScreen(
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Move back out") },
-                                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
+                                            leadingIcon = { Icon(AppIcons.DriveFileMove, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
                                                 onRestoreFile(entry)
@@ -415,7 +415,7 @@ private fun VaultPinGate(
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = ObsidianSurface,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -426,14 +426,14 @@ private fun VaultPinGate(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = CyanElectric.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     modifier = Modifier.size(56.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
-                            tint = CyanElectric,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(28.dp)
                         )
                     }
