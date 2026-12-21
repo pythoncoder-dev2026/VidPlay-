@@ -1,10 +1,24 @@
-name: Build vidPlay Release APKs
+name: Build and Release vidPlay
 
 on:
   push:
     branches: [ main, master ]
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (example: v1.0.0). Leave empty to only build.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  # Change this to assembleRelease after the size-reduction changes are in the project
+  BUILD_TASK: assembleDebug
 
 jobs:
   build:
@@ -20,35 +34,60 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Create upload keystore if missing
+      - name: Create debug keystore if missing
         run: |
-          if [ ! -f my-upload-key.jks ]; then
+          if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
-              -keystore my-upload-key.jks \
+              -keystore debug.keystore \
               -storepass android \
-              -alias upload \
+              -alias androiddebugkey \
               -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=vidPlay Release,O=vidPlay,C=US"
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Set up Gradle
+      - name: Set up Gradle (latest)
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: current
 
-      - name: Build split release APKs
-        env:
-          STORE_PASSWORD: android
-          KEY_PASSWORD: android
-        run: gradle assembleRelease --stacktrace
+      - name: Build APKs
+        run: gradle ${{ env.BUILD_TASK }} --stacktrace
 
-      - name: List APK sizes
-        run: ls -lh app/build/outputs/apk/release/*.apk
+      - name: List APKs
+        run: find app/build/outputs/apk -name "*.apk" -exec ls -lh {} \;
 
-      - name: Upload release APKs
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: vidPlay-release-apks
-          path: app/build/outputs/apk/release/*.apk
+          name: vidPlay-apks
+          path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.version != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="$INPUT_VERSION"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+
+          APKS=$(find app/build/outputs/apk -name "*.apk")
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists, replacing its APKs."
+            gh release upload "$TAG" $APKS --clobber
+          else
+            gh release create "$TAG" $APKS \
+              --target "${{ github.sha }}" \
+              --title "vidPlay $TAG" \
+              --notes "vidPlay $TAG. Download the APK that matches your device:
+          - arm64-v8a: most modern phones and tablets
+          - armeabi-v7a: older 32-bit devices
+          - x86 / x86_64: emulators and some Chromebooks
+          - universal: works on any device (bigger file)"
+          fi
